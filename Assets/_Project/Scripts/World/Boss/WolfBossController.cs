@@ -1602,6 +1602,8 @@ namespace PersistentWorld.World
         private void Hold(ArcherController victim, Vector2 offset)
         {
             held = victim; heldOffset = offset;
+            // 온라인 캐릭터는 원래 false(네트워크 입력)라서, 놓을 때 잡기 전 값으로 되돌려야 한다
+            heldAcceptedInput = victim.AcceptLocalInput;
             victim.AcceptLocalInput = false;
             art.SortBias = -400; // 잡힌 사람이 앞발 위로 보이게 늑대를 뒤에 그린다
         }
@@ -1610,9 +1612,10 @@ namespace PersistentWorld.World
         {
             art.SortBias = 0;
             if (held == null) return;
-            held.AcceptLocalInput = true;
+            held.AcceptLocalInput = heldAcceptedInput;
             held = null;
         }
+        private bool heldAcceptedInput = true;
 
         // 잡힌 사람의 허리가 앞발에 오게 (사람 위치는 발밑 기준)
         private Vector2 InPaw(Vector2 paw) => paw + Vector2.down * .55f - (Vector2)transform.position;
