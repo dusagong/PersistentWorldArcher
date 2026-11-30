@@ -13,6 +13,9 @@ namespace PersistentWorld.Player
     [DisallowMultipleComponent]
     public sealed class PlayerSkills : MonoBehaviour
     {
+        public static event System.Action<GameObject, Health> BasicAttackHit;
+        public static event System.Action<GameObject, SkillId> SkillCastSucceeded;
+        public static void ReportBasicHit(GameObject owner, Health target) => BasicAttackHit?.Invoke(owner, target);
         [SerializeField] private float maximumCharge = 1.8f;
         [SerializeField] private float skillRange = 6f;
         [SerializeField] private float reviveRange = 3f;
@@ -197,6 +200,7 @@ namespace PersistentWorld.Player
                 default: return false;
             }
             RecordVisual(FourDirectionCharacterArt.ForSkill(id));
+            if (!IsHolding) SkillCastSucceeded?.Invoke(gameObject, id);
             return true;
         }
 
@@ -227,6 +231,7 @@ namespace PersistentWorld.Player
                 SectorDamage(transform.position, direction, Mathf.Lerp(2, 5, charge), 100, Damage(Mathf.Lerp(25, 80, charge)), showRange: false);
             }
             RecordVisual(FourDirectionCharacterArt.ForSkill(id));
+            SkillCastSucceeded?.Invoke(gameObject, id);
             return true;
         }
 
@@ -288,12 +293,13 @@ namespace PersistentWorld.Player
             {
                 attackReadyAt = Time.time + .55f / 1.5f;
                 SwordSwingEffect.Play(controller, direction);
-                SectorDamage(transform.position, direction, 2.7f, 120, Damage(12), .22f, false, true);
+                SectorDamage(transform.position, direction, 2.7f, 120, Damage(12), .22f, false, true, true);
             }
             else if (loadout.Class == CharacterClass.Healer)
             {
                 attackReadyAt = Time.time + .7f;
                 Projectile bolt = Projectile.Spawn((Vector2)transform.position + Vector2.up * .35f + direction * .5f, direction, Damage(10), Faction.Player, gameObject, Color.cyan, 8);
+                bolt.IsBasicAttack = true;
                 ClassSheetEffect.AttachProjectile(bolt, ClassArtEffect.HealerBolt);
             }
             else
@@ -319,6 +325,7 @@ namespace PersistentWorld.Player
         private void SpawnBasicArrow(Vector2 direction)
         {
             Projectile arrow = Projectile.Spawn((Vector2)transform.position + Vector2.up * .35f + direction * .5f, direction, Damage(10), Faction.Player, gameObject, Color.white);
+            arrow.IsBasicAttack = true;
             BasicAttackEffect.AttachArrow(arrow);
         }
 
@@ -370,7 +377,7 @@ namespace PersistentWorld.Player
             return true;
         }
 
-        private void SectorDamage(Vector2 center, Vector2 direction, float radius, float angle, int damage, float knockback = 0, bool showRange = true, bool normalOnly = false)
+        private void SectorDamage(Vector2 center, Vector2 direction, float radius, float angle, int damage, float knockback = 0, bool showRange = true, bool normalOnly = false, bool basicAttack = false)
         {
             if (showRange) SkillIndicator.Create(loadout.Class == CharacterClass.Warrior ? Color.yellow : Color.magenta, .22f).Sector(center, direction, radius, angle);
             HashSet<Health> seen = new HashSet<Health>();
@@ -381,7 +388,9 @@ namespace PersistentWorld.Player
                 Vector2 delta = collider.ClosestPoint(center) - center;
                 if (angle < 360 && delta.sqrMagnitude > .01f && Vector2.Angle(direction, delta) > angle / 2) continue;
                 seen.Add(enemy);
-                if (!enemy.TryDamage(damage, Faction.Player, gameObject) || knockback <= 0) continue;
+                if (!enemy.TryDamage(damage, Faction.Player, gameObject)) continue;
+                if (basicAttack) ReportBasicHit(gameObject, enemy);
+                if (knockback <= 0) continue;
                 if (normalOnly && enemy.GetComponent<BossController>() != null) continue;
                 CombatStatus status = enemy.GetComponent<CombatStatus>() ?? enemy.gameObject.AddComponent<CombatStatus>();
                 status.Knockback(((Vector2)enemy.transform.position - center).normalized, knockback);
@@ -425,6 +434,6 @@ namespace PersistentWorld.Player
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetSession() { SessionReady.Clear(); SessionDurations.Clear(); SpecialSkillsEnabled = true; }
+        private static void ResetSession() { SessionReady.Clear(); SessionDurations.Clear(); SpecialSkillsEnabled = true; BasicAttackHit = null; SkillCastSucceeded = null; }
     }
 }

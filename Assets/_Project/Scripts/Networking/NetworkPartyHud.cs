@@ -72,6 +72,7 @@ namespace PersistentWorld.Networking
             if (Input.GetKeyDown(KeyCode.H) && !menu) ToggleGuide();
             if (Input.GetKeyDown(KeyCode.K))
             {
+                Send(PartyCommand.QuestAction, first: 4);
                 menu = !(menu && page == MenuPage.Skills); page = MenuPage.Skills; context = false;
                 Send(PartyCommand.Menu, first: menu ? 1 : 0);
             }

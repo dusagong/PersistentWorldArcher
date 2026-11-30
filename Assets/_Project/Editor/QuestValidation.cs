@@ -1,0 +1,75 @@
+using System;
+using System.IO;
+using System.Linq;
+using PersistentWorld.Networking;
+using UnityEngine;
+using UnityEditor;
+using PersistentWorld.UI;
+
+namespace PersistentWorld.Editor
+{
+    public static class QuestValidation
+    {
+        private static int checks;
+        private static void Check(bool value, string label)
+        { if (!value) throw new InvalidOperationException("Quest: " + label); checks++; }
+        [Serializable] private class DialogueFile { public QuestDialogueNode[] nodes; }
+        public static void BuildReview()
+        {
+            Run();
+            if (Resources.Load<QuestPortraitSettings>("Quests/PortraitSettings") == null)
+            {
+                var settings = ScriptableObject.CreateInstance<QuestPortraitSettings>();
+                AssetDatabase.CreateAsset(settings, "Assets/_Project/Resources/Quests/PortraitSettings.asset");
+                AssetDatabase.SaveAssets();
+            }
+            NetworkGameBuild.BuildWindows();
+        }
+        public static void Run()
+        {
+            checks = 0;
+            var q = new TutorialQuestState();
+            Check(!q.ReachMove() && !q.Finish(99), "unaccepted cannot advance");
+            int[] slots = { 1, 2, 0 }; q.Accept(slots); slots[0] = 3;
+            Check(q.originalSlots[0] == 1, "baseline is a copy");
+            Check(!q.HitBasic() && !q.Dash() && !q.Cast(1), "out of order actions rejected");
+            Check(q.ReachMove() && !q.ReachMove(), "movement exactly once");
+            Check(q.HitBasic() && !q.HitBasic() && !q.Finish(99), "hit is not dash");
+            Check(q.Dash() && q.Finish(0) && q.quest == 1, "first chapter complete");
+            Check(!q.Finish(99), "duplicate report rejected");
+            q.Accept(new[] { 1, 2, 0 });
+            Check(!q.Replace(0, 3) && !q.Cast(3), "must open skills first");
+            Check(q.OpenSkills() && !q.Replace(0, 1) && !q.Replace(0, 0) && !q.Replace(2, 3), "same empty and boss slots rejected");
+            Check(q.Replace(0, 3) && !q.Cast(2), "exact replacement required");
+            q = JsonUtility.FromJson<TutorialQuestState>(JsonUtility.ToJson(q));
+            Check(q.step == 2 && q.replacement == 3 && q.replacementSlot == 0, "reconnect keeps replacement");
+            Check(q.Cast(3) && !q.Cast(3) && q.Finish(0), "successful new cast completes once");
+            q.Accept(null);
+            Check(!q.Finish(100), "existing materials do not replace a kill");
+            Check(q.Kill() && !q.Finish(4) && q.Ready(5), "kill and current material count required");
+            Check(!q.Ready(0) && q.Finish(5) && q.quest == 3, "report rechecks current stock");
+            q.Accept(null); Check(!q.Finish(100), "materials alone do not count crafting");
+            q.crafted = true; Check(q.Finish(0) && q.quest == 4 && !q.Finish(100), "final completion exactly once");
+            q.Accept(null); Check(!q.accepted, "completed quest never restarts");
+            q = new TutorialQuestState { quest = 1 }; q.Accept(new[] { 0, 2, 0 }); q.OpenSkills();
+            Check(!q.Replace(0, 3), "empty slot fill does not count as replacement");
+            q.ChangeClass(new[] { 4, 5, 0 });
+            Check(q.step == 0 && !q.Replace(0, 6) && q.OpenSkills() && q.Replace(0, 6), "class change resets replacement baseline");
+            var file = JsonUtility.FromJson<DialogueFile>(Resources.Load<TextAsset>("Quests/TutorialDialogue").text);
+            Check(file.nodes.Length == 52 && file.nodes.Select(n => n.id).Distinct().Count() == 52, "52 unique authored lines");
+            foreach (var node in file.nodes)
+            {
+                Check(TutorialQuestCatalog.Get(node.id) != null, "catalog " + node.id);
+                if (node.choices != null) foreach (var choice in node.choices)
+                    Check(TutorialQuestCatalog.Get(choice.next) != null || choice.next == "END", "choice target " + node.id);
+                if ((node.choices == null || node.choices.Length == 0) && node.next != "END" && !node.next.Contains("/"))
+                    Check(TutorialQuestCatalog.Get(node.next) != null, "next target " + node.id);
+            }
+            PartyValidation.Run();
+            Directory.CreateDirectory("Library/Validation");
+            File.WriteAllText("Library/Validation/quest-validation.json", JsonUtility.ToJson(new Result { checks = checks, passed = true }, true));
+            Debug.Log("PWA_QUEST_VALIDATION_OK " + checks);
+        }
+        [Serializable] private class Result { public int checks; public bool passed; }
+    }
+}

@@ -170,6 +170,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cb951e7fd40dc6c499a0b08829ff8ddc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  displayName: "\uC774\uB07C \uC11D\uC0C1 \uACE8\uB818"
+  displayTitle: "\uC78A\uD78C \uC720\uC801\uC758 \uC218\uD638\uC790"
+  portrait: Golem
   testStartPhase: 0
   arenaCenter: {x: 2000, y: 0}
   arenaHalfSize: {x: 12.2, y: 7.2}

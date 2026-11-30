@@ -1,0 +1,508 @@
+{
+  "nodes": [
+    {
+      "id": "Q01_001",
+      "quest": "TUT_01",
+      "situation": "첫 만남",
+      "speaker": "{NPC명}",
+      "text": "정신이 좀 드나? 일어날 수 있겠어?",
+      "next": "Q01_002",
+      "choices": []
+    },
+    {
+      "id": "Q01_002",
+      "quest": "TUT_01",
+      "situation": "퀘스트 제안",
+      "speaker": "{NPC명}",
+      "text": "몸이 예전 같지 않다고 서두르진 마. 밖으로 나가기 전에, 여기서 움직이는 감각부터 되찾아 보자.",
+      "next": "Q01_004 / Q01_003",
+      "choices": [
+        {
+          "text": "연습해 볼게요.",
+          "next": "Q01_004"
+        },
+        {
+          "text": "조금 쉬었다 할게요.",
+          "next": "Q01_003"
+        }
+      ]
+    },
+    {
+      "id": "Q01_003",
+      "quest": "TUT_01",
+      "situation": "나중에 하기",
+      "speaker": "{NPC명}",
+      "text": "그래. 준비되면 다시 말을 걸어. 연습할 자리는 비워 둘 테니.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q01_004",
+      "quest": "TUT_01",
+      "situation": "수락",
+      "speaker": "{NPC명}",
+      "text": "먼저 표시된 곳까지 걸어가 봐. 천천히 움직여도 괜찮아.",
+      "next": "Q01_005",
+      "choices": []
+    },
+    {
+      "id": "Q01_005",
+      "quest": "TUT_01",
+      "situation": "이동 안내",
+      "speaker": "시스템",
+      "text": "{이동안내}\n이동 키를 눌러 표시된 지점까지 걸어가세요.",
+      "next": "Q01_006",
+      "choices": []
+    },
+    {
+      "id": "Q01_006",
+      "quest": "TUT_01",
+      "situation": "이동 성공",
+      "speaker": "{NPC명}",
+      "text": "잘 왔어. 이번엔 저 허수아비를 겨눠 봐.",
+      "next": "Q01_007",
+      "choices": []
+    },
+    {
+      "id": "Q01_007",
+      "quest": "TUT_01",
+      "situation": "기본 공격 안내",
+      "speaker": "시스템",
+      "text": "마우스를 움직여 허수아비를 겨누세요. {평타키}을 눌러 기본 공격을 1회 맞히세요.",
+      "next": "Q01_008",
+      "choices": []
+    },
+    {
+      "id": "Q01_008",
+      "quest": "TUT_01",
+      "situation": "공격 성공",
+      "speaker": "{NPC명}",
+      "text": "좋아. 공격 다음엔 피하는 법이지. 몸을 움직이며 짧게 내달려 봐.",
+      "next": "Q01_009",
+      "choices": []
+    },
+    {
+      "id": "Q01_009",
+      "quest": "TUT_01",
+      "situation": "대시 안내",
+      "speaker": "시스템",
+      "text": "이동 키를 누른 채 {대시키}를 눌러 대시를 1회 사용하세요.",
+      "next": "Q01_010",
+      "choices": []
+    },
+    {
+      "id": "Q01_010",
+      "quest": "TUT_01",
+      "situation": "목표 달성",
+      "speaker": "{NPC명}",
+      "text": "이 정도면 몸은 풀렸겠군. 이리 와 봐. 다음에 알려 줄 게 있어.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q01_011",
+      "quest": "TUT_01",
+      "situation": "진행 중 재대화",
+      "speaker": "{NPC명}",
+      "text": "어렵게 생각하지 마. 화면에 나온 동작부터 하나씩 해 보면 돼.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q01_012",
+      "quest": "TUT_01",
+      "situation": "공격 도움말",
+      "speaker": "시스템",
+      "text": "허수아비를 향해 조금 더 가까이 다가가세요. 마우스로 방향을 맞춘 뒤 {평타키}을 눌러 보세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q01_013",
+      "quest": "TUT_01",
+      "situation": "완료 대사",
+      "speaker": "{NPC명}",
+      "text": "걸음도, 공격도, 피하는 동작도 괜찮군. 감각이 조금씩 돌아오는 모양이야.",
+      "next": "Q01_014",
+      "choices": []
+    },
+    {
+      "id": "Q01_014",
+      "quest": "TUT_01",
+      "situation": "완료 안내",
+      "speaker": "시스템",
+      "text": "퀘스트 완료: 다시, 첫걸음",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q02_001",
+      "quest": "TUT_02",
+      "situation": "퀘스트 제안",
+      "speaker": "{NPC명}",
+      "text": "같은 기술만 고집할 필요는 없어. 손에 맞는 기술을 골라 쓰는 것도 실력이거든.",
+      "next": "Q02_003 / Q02_002",
+      "choices": [
+        {
+          "text": "다른 기술도 써 볼게요.",
+          "next": "Q02_003"
+        },
+        {
+          "text": "조금 이따 할게요.",
+          "next": "Q02_002"
+        }
+      ]
+    },
+    {
+      "id": "Q02_002",
+      "quest": "TUT_02",
+      "situation": "나중에 하기",
+      "speaker": "{NPC명}",
+      "text": "그래. 준비되면 다시 와. 여긴 마음껏 연습해도 괜찮으니까.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q02_003",
+      "quest": "TUT_02",
+      "situation": "수락",
+      "speaker": "{NPC명}",
+      "text": "스킬창을 열어서, 지금 장착하지 않은 기술로 하나 바꿔 봐.",
+      "next": "Q02_004",
+      "choices": []
+    },
+    {
+      "id": "Q02_004",
+      "quest": "TUT_02",
+      "situation": "스킬창 안내",
+      "speaker": "시스템",
+      "text": "{메뉴키}를 누른 뒤 [스킬]을 선택하세요.",
+      "next": "Q02_005",
+      "choices": []
+    },
+    {
+      "id": "Q02_005",
+      "quest": "TUT_02",
+      "situation": "교체 안내",
+      "speaker": "시스템",
+      "text": "[일반 스킬]에서 [{교체스킬명}] 항목을 선택하세요. Q 또는 E 슬롯 중 한 곳에 장착해 기존 스킬을 교체하세요.",
+      "next": "Q02_006",
+      "choices": []
+    },
+    {
+      "id": "Q02_006",
+      "quest": "TUT_02",
+      "situation": "교체 성공",
+      "speaker": "{NPC명}",
+      "text": "좋아. 이제 직접 써 봐야 어떤 기술인지 알 수 있겠지?",
+      "next": "Q02_007",
+      "choices": []
+    },
+    {
+      "id": "Q02_007",
+      "quest": "TUT_02",
+      "situation": "사용 안내",
+      "speaker": "시스템",
+      "text": "스킬창을 닫고 허수아비 쪽을 겨누세요. {연습슬롯키}를 눌러 방금 장착한 스킬을 1회 사용하세요.",
+      "next": "Q02_008",
+      "choices": []
+    },
+    {
+      "id": "Q02_008",
+      "quest": "TUT_02",
+      "situation": "목표 달성",
+      "speaker": "시스템",
+      "text": "스킬 교체와 사용을 마쳤습니다. {NPC명}에게 돌아가세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q02_009",
+      "quest": "TUT_02",
+      "situation": "진행 중 재대화",
+      "speaker": "{NPC명}",
+      "text": "장착만 바꾸고 끝내진 말고, 새로 고른 기술을 직접 써 봐. 손에 맞는지 느껴 봐야지.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q02_010",
+      "quest": "TUT_02",
+      "situation": "같은 스킬 선택",
+      "speaker": "시스템",
+      "text": "지금 장착한 스킬과 다른 스킬을 선택하세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q02_011",
+      "quest": "TUT_02",
+      "situation": "스킬 사용 실패",
+      "speaker": "시스템",
+      "text": "스킬을 사용할 수 없습니다. 재사용 대기시간과 MP를 확인한 뒤 다시 시도하세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q02_012",
+      "quest": "TUT_02",
+      "situation": "완료 대사",
+      "speaker": "{NPC명}",
+      "text": "어때, 느낌이 다르지? 상대와 상황에 맞춰 바꾸다 보면 네 방식이 생길 거야.",
+      "next": "Q02_013",
+      "choices": []
+    },
+    {
+      "id": "Q02_013",
+      "quest": "TUT_02",
+      "situation": "완료 안내",
+      "speaker": "시스템",
+      "text": "퀘스트 완료: 손에 맞는 기술",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_001",
+      "quest": "TUT_03",
+      "situation": "퀘스트 제안",
+      "speaker": "{NPC명}",
+      "text": "밖으로 나갈 준비가 됐군. 지금 장비는 많이 낡았으니, 쓸 만한 걸 하나 만들어 보자.",
+      "next": "Q03_002",
+      "choices": []
+    },
+    {
+      "id": "Q03_002",
+      "quest": "TUT_03",
+      "situation": "수집 의뢰",
+      "speaker": "{NPC명}",
+      "text": "첫 필드의 {대상몬스터명}을 잡으면 {재료명}을 구할 수 있어. {필요수량}개만 모아서 가져와 주겠나?",
+      "next": "Q03_004 / Q03_003",
+      "choices": [
+        {
+          "text": "재료를 모아 올게요.",
+          "next": "Q03_004"
+        },
+        {
+          "text": "준비를 더 할게요.",
+          "next": "Q03_003"
+        }
+      ]
+    },
+    {
+      "id": "Q03_003",
+      "quest": "TUT_03",
+      "situation": "나중에 하기",
+      "speaker": "{NPC명}",
+      "text": "그래. 장비를 한번 살펴보고 와. 필드로 나가기 전엔 준비가 먼저야.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_004",
+      "quest": "TUT_03",
+      "situation": "수락",
+      "speaker": "{NPC명}",
+      "text": "쓰러뜨린 뒤엔 떨어진 재료도 꼭 챙겨. 바로 나오지 않아도, 같은 몬스터를 더 잡으면 돼.",
+      "next": "Q03_005",
+      "choices": []
+    },
+    {
+      "id": "Q03_005",
+      "quest": "TUT_03",
+      "situation": "필드 이동 안내",
+      "speaker": "시스템",
+      "text": "표시된 필드 입구로 이동하세요. {대상몬스터명}을 처치하고, 획득한 {재료명}을 {필요수량}개 모으세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_006",
+      "quest": "TUT_03",
+      "situation": "첫 처치 안내",
+      "speaker": "시스템",
+      "text": "몬스터를 처치했습니다. 바닥에 재료가 떨어졌다면 가까이 다가가 획득하세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_007",
+      "quest": "TUT_03",
+      "situation": "획득 안내",
+      "speaker": "시스템",
+      "text": "{재료명} 수집: {보유수량}/{필요수량}",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_008",
+      "quest": "TUT_03",
+      "situation": "드롭 없음 도움말",
+      "speaker": "시스템",
+      "text": "재료가 떨어지지 않았다면 {대상몬스터명}을 더 처치해 보세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_009",
+      "quest": "TUT_03",
+      "situation": "수량 부족 재대화",
+      "speaker": "{NPC명}",
+      "text": "아직 {재료명}이 조금 모자라군. {필요수량}개가 되면 가져와. 모은 건 잘 챙겨 두고.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_010",
+      "quest": "TUT_03",
+      "situation": "처치 미완료 재대화",
+      "speaker": "{NPC명}",
+      "text": "재료는 충분하군. 그래도 밖에서 직접 한 번 싸워 보고 와. 아까 익힌 동작을 써 보면 될 거야.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_011",
+      "quest": "TUT_03",
+      "situation": "목표 달성",
+      "speaker": "시스템",
+      "text": "재료를 모두 모았습니다. {NPC명}에게 돌아가세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q03_012",
+      "quest": "TUT_03",
+      "situation": "완료 대사",
+      "speaker": "{NPC명}",
+      "text": "잘 가져왔어. 이 정도면 충분하겠군. 재료는 네가 가지고 있어. 곧바로 제작에 쓸 거니까.",
+      "next": "Q03_013",
+      "choices": []
+    },
+    {
+      "id": "Q03_013",
+      "quest": "TUT_03",
+      "situation": "완료 안내",
+      "speaker": "시스템",
+      "text": "퀘스트 완료: 쓸 만한 재료",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q04_001",
+      "quest": "TUT_04",
+      "situation": "퀘스트 제안",
+      "speaker": "{NPC명}",
+      "text": "이제 그 재료로 {제작장비명}을 만들어 보자. 손에 맞는 장비 하나면 움직이기도 한결 편할 거야.",
+      "next": "Q04_003 / Q04_002",
+      "choices": [
+        {
+          "text": "직접 만들어 볼게요.",
+          "next": "Q04_003"
+        },
+        {
+          "text": "잠깐만 기다려 주세요.",
+          "next": "Q04_002"
+        }
+      ]
+    },
+    {
+      "id": "Q04_002",
+      "quest": "TUT_04",
+      "situation": "나중에 하기",
+      "speaker": "{NPC명}",
+      "text": "물론이지. 재료는 잘 챙겨 둬. 준비되면 같이 시작하자.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q04_003",
+      "quest": "TUT_04",
+      "situation": "수락",
+      "speaker": "{NPC명}",
+      "text": "내 제작 메뉴를 열어 봐. {제작장비명}에 필요한 재료를 먼저 확인하면 돼.",
+      "next": "Q04_004",
+      "choices": []
+    },
+    {
+      "id": "Q04_004",
+      "quest": "TUT_04",
+      "situation": "제작 메뉴 안내",
+      "speaker": "시스템",
+      "text": "{NPC명}에게 말을 걸어 [제작]을 선택하세요. 목록에서 {제작장비명}을 고르세요.",
+      "next": "Q04_005",
+      "choices": []
+    },
+    {
+      "id": "Q04_005",
+      "quest": "TUT_04",
+      "situation": "제작 확인 안내",
+      "speaker": "시스템",
+      "text": "필요 재료: {재료명} {필요수량}개\n보유 재료를 확인한 뒤 [제작]을 누르세요.",
+      "next": "Q04_006",
+      "choices": []
+    },
+    {
+      "id": "Q04_006",
+      "quest": "TUT_04",
+      "situation": "제작 성공",
+      "speaker": "시스템",
+      "text": "{제작장비명}을 제작했습니다!",
+      "next": "Q04_010",
+      "choices": []
+    },
+    {
+      "id": "Q04_007",
+      "quest": "TUT_04",
+      "situation": "재료 부족",
+      "speaker": "시스템",
+      "text": "재료가 부족합니다. {대상몬스터명}을 처치해 {재료명}을 더 모으세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q04_008",
+      "quest": "TUT_04",
+      "situation": "가방 공간 부족",
+      "speaker": "시스템",
+      "text": "장비를 받을 공간이 부족합니다. 인벤토리를 정리한 뒤 다시 제작해 주세요.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q04_009",
+      "quest": "TUT_04",
+      "situation": "진행 중 재대화",
+      "speaker": "{NPC명}",
+      "text": "제작 목록에서 {제작장비명}을 골라 봐. 재료가 충분하면 직접 만들 수 있어.",
+      "next": "END",
+      "choices": []
+    },
+    {
+      "id": "Q04_010",
+      "quest": "TUT_04",
+      "situation": "마무리",
+      "speaker": "{NPC명}",
+      "text": "제법인데? 네가 직접 구한 재료로 만든 첫 장비야. 오래 쓸 수 있게 잘 챙겨 둬.",
+      "next": "Q04_011",
+      "choices": []
+    },
+    {
+      "id": "Q04_011",
+      "quest": "TUT_04",
+      "situation": "후속 여정",
+      "speaker": "{NPC명}",
+      "text": "이제 움직이는 법도, 기술을 고르는 법도 알았고, 장비까지 만들었군. 다음 길은 네 발로 걸어가 봐.",
+      "next": "Q04_012",
+      "choices": []
+    },
+    {
+      "id": "Q04_012",
+      "quest": "TUT_04",
+      "situation": "완료 안내",
+      "speaker": "시스템",
+      "text": "퀘스트 완료: 내 손으로 만든 장비\n장비창에서 제작한 장비를 착용할 수 있습니다.",
+      "next": "END",
+      "choices": []
+    }
+  ]
+}

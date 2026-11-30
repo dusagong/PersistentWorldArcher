@@ -27,6 +27,7 @@ namespace PersistentWorld.Networking
             public SkillLoadout.OnlineState skills;
             public string[] potionSlots;
             public long[] potionReadyTicks;
+            public TutorialQuestState quests;
         }
 
         private sealed class Character
@@ -40,6 +41,7 @@ namespace PersistentWorld.Networking
             public double Expires;
             public CharacterClass InitialClass;
             public SkillLoadout.OnlineState Skills;
+            public TutorialQuestState Quests = new TutorialQuestState();
             public readonly string[] PotionSlots = new string[2];
             public readonly long[] PotionReadyTicks = new long[2];
             public float PotionRemaining(int slot) =>
@@ -149,6 +151,7 @@ namespace PersistentWorld.Networking
                         save.skills == null || !Enum.IsDefined(typeof(CharacterClass), save.skills.selected))
                         throw new InvalidDataException("Invalid online character record.");
                     character.Skills = save.skills;
+                    character.Quests = save.quests ?? new TutorialQuestState();
                     character.Name = save.name;
                     for (int slot = 0; slot < character.PotionSlots.Length; slot++)
                     {
@@ -184,6 +187,7 @@ namespace PersistentWorld.Networking
             actor.GetComponent<PlayerEquipment>().Bind(character.For(actor.Loadout.Class));
             actor.Loadout.Changed += () =>
             {
+                QuestLoadoutChanged(id, actor);
                 character.Skills = actor.Loadout.ExportOnline();
                 character.Dirty = true;
             };
@@ -201,7 +205,7 @@ namespace PersistentWorld.Networking
         {
             if (character.Demo || !character.Dirty) return true;
             var save = new CharacterSave { name = character.Name, skills = character.Skills, inventories = new string[3],
-                potionSlots = character.PotionSlots, potionReadyTicks = character.PotionReadyTicks };
+                potionSlots = character.PotionSlots, potionReadyTicks = character.PotionReadyTicks, quests = character.Quests };
             for (int i = 0; i < save.inventories.Length; i++)
                 if (character.Inventories[i] != null) save.inventories[i] = InventorySaveStore.Encode(character.Inventories[i]);
             if (!InventorySaveStore.TryWrite(character.Path, JsonUtility.ToJson(save), out string error))

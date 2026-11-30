@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PersistentWorld.Networking
 {
-    public enum PartyCommand : byte { Create, Invite, Accept, Decline, Leave, Interact, Equip, ChangeClass, Menu, LearnBossSkill, Tutorial, Logout, ResetPractice }
+    public enum PartyCommand : byte { Create, Invite, Accept, Decline, Leave, Interact, Equip, ChangeClass, Menu, LearnBossSkill, Tutorial, Logout, ResetPractice, QuestAction }
     [Serializable] public sealed class PlayerFrame
     {
         public ulong id; public string name; public int party, area, hp, maximum, character;
@@ -36,6 +36,7 @@ namespace PersistentWorld.Networking
     }
     [Serializable] public sealed class GameFrame
     {
+        public QuestFrame quest;
         public PlayerFrame[] players; public SpriteFrame[] sprites; public LineFrame[] lines;
         public ulong inviter = ulong.MaxValue; public string inviterName, message; public float inviteRemaining;
         public int bossParty; public int bossHp, bossMax;

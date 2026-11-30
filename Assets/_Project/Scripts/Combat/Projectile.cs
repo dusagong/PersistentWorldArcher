@@ -18,6 +18,7 @@ namespace PersistentWorld.Combat
         public Faction SourceFaction => sourceFaction;
         public int Damage => damage;
         public bool InflictsVulnerability { get; set; }
+        public bool IsBasicAttack { get; set; }
         public int UpgradeLevel { get; private set; }
 
         public void Reflect(GameObject reflector)
@@ -28,6 +29,7 @@ namespace PersistentWorld.Combat
             owner = reflector;
             damageContext = DamageContext.From(sourceFaction, reflector);
             InflictsVulnerability = false;
+            IsBasicAttack = false;
             transform.right = direction;
             remainingLife = Mathf.Max(remainingLife, 1);
             GetComponent<SpriteRenderer>().color = Color.cyan;
@@ -98,6 +100,7 @@ namespace PersistentWorld.Combat
                 if (health != null && health.GetComponent<PersistentWorld.Player.PlayerSkills>() is PersistentWorld.Player.PlayerSkills skills && skills.TryParry(this)) return;
                 if (health != null && health.TryDamage(damage, damageContext))
                 {
+                    if (IsBasicAttack) PersistentWorld.Player.PlayerSkills.ReportBasicHit(owner, health);
                     if (InflictsVulnerability && !health.IsDead)
                         (health.GetComponent<CombatStatus>() ?? health.gameObject.AddComponent<CombatStatus>()).ApplyVulnerability();
                     Destroy(gameObject);

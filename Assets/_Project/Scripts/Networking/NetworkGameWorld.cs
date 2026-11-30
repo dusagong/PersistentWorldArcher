@@ -8,6 +8,7 @@ using PersistentWorld.Combat;
 using PersistentWorld.Core;
 using PersistentWorld.Items;
 using PersistentWorld.Player;
+using PersistentWorld.UI;
 using PersistentWorld.World;
 using Unity.Collections;
 using Unity.Netcode;
@@ -147,6 +148,7 @@ namespace PersistentWorld.Networking
                 for (int i = 1; i < maps.Length; i++) maps[i].gameObject.SetActive(false);
                 view = new NetworkGameView(assets, new GameObject("Server Render Proxies").transform);
                 hud = gameObject.AddComponent<NetworkPartyHud>();
+                gameObject.AddComponent<QuestWindow>().Bind(this);
                 if (!Application.isBatchMode || NetworkSandbox.HasArgument("-pwa-capture"))
                     gameObject.AddComponent<PersistentWorld.UI.CombatHud>().BindOnline(this, hud);
             }
@@ -154,6 +156,7 @@ namespace PersistentWorld.Networking
         }
         private void ServerStarted()
         {
+            StartQuests();
             CurrentBoss.GetComponent<Health>().Died += AwardBoss;
             if (CurrentWolf != null) CurrentWolf.GetComponent<Health>().Died += AwardWolf;
             foreach (ServerWorldEntity entity in FindObjectsByType<ServerWorldEntity>(FindObjectsSortMode.None))
@@ -194,6 +197,7 @@ namespace PersistentWorld.Networking
         }
         public void Remove(ulong id)
         {
+            ClearQuestClient(id);
             ClearPractice(id);
             Parties.Remove(id);
             if (Actors.TryGetValue(id, out ArcherController actor)) Destroy(actor.gameObject);
@@ -217,7 +221,7 @@ namespace PersistentWorld.Networking
             if (movement.sqrMagnitude > .01f) RecordPractice(id, 1);
             if ((buttons & 1024) != 0) ItemAction(id, ItemCommand.UsePotion, "", 0);
             if ((buttons & 2048) != 0) ItemAction(id, ItemCommand.UsePotion, "", 1);
-            if ((buttons & 4) != 0 && actor.TryBackstep()) RecordPractice(id, 4);
+            if ((buttons & 4) != 0 && actor.TryBackstep()) { RecordPractice(id, 4); QuestDashSucceeded(id); }
             if ((buttons & 8) != 0 && actor.Skills.BeginSkill(0, target)) RecordPractice(id, 8);
             if ((buttons & 16) != 0 && actor.Skills.BeginSkill(1, target)) RecordPractice(id, 8);
             if ((buttons & 32) != 0 && actor.Skills.BeginSkill(2, target)) RecordPractice(id, 8);
@@ -236,6 +240,7 @@ namespace PersistentWorld.Networking
             string reason = "";
             switch (command)
             {
+                case PartyCommand.QuestAction: QuestAction(id, first, second); break;
                 case PartyCommand.Create: Parties.Create(id, out reason); break;
                 case PartyCommand.Invite: Parties.Invite(id, target, Time.unscaledTime, out reason); break;
                 case PartyCommand.Accept: Parties.Respond(id, true, Time.unscaledTime, out reason); break;
@@ -286,8 +291,7 @@ namespace PersistentWorld.Networking
             if (actor.Health.IsDead) return;
             if (NearSmith(id, actor, 1.3f))
             {
-                smithRequests.TryGetValue(id, out int request);
-                smithRequests[id] = request + 1;
+                QuestShow(id, "NPC_ROOT");
                 return;
             }
             ScenePortal portal = FindObjectsByType<ScenePortal>(FindObjectsSortMode.None)
@@ -366,6 +370,7 @@ namespace PersistentWorld.Networking
                 return;
             }
             if (!manager.IsServer) return;
+            QuestTick();
             if (Time.unscaledTime >= nextSave)
             {
                 nextSave = Time.unscaledTime + 1;
@@ -416,6 +421,7 @@ namespace PersistentWorld.Networking
                 frame.prompt = NearbyPrompt(Actors[recipient]);
                 frame.tutorial = tutorialProgress.TryGetValue(recipient, out int progress) ? progress : 0;
                 frame.practice = PracticeTargets(recipient);
+                frame.quest = CaptureQuest(recipient);
                 frame.bossResult = bossResult != null && area == (int)bossResultArea && bossResult.rows.Any(r => r.id == recipient) ? bossResult : null;
                 smithRequests.TryGetValue(recipient, out frame.smithRequest);
                 if (Parties.Invitations.TryGetValue(recipient, out PartyInvitation invitation))
@@ -696,6 +702,7 @@ namespace PersistentWorld.Networking
         }
         private void OnDestroy()
         {
+            StopQuests();
             if (Instance == this) Instance = null;
             Health.DamageApplied -= RecordHit;
             if (manager != null) { manager.OnServerStarted -= ServerStarted; manager.OnClientConnectedCallback -= ClientConnected; }

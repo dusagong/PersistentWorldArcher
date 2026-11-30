@@ -42,7 +42,7 @@ namespace PersistentWorld.Networking
             if (NetworkSandbox.HasArgument("-pwa-party-probe")) return;
             NetworkPartyHud hud = NetworkPartyHud.Instance;
             bool blocked = PersistentWorld.UI.ItemWindows.BlocksGameplay || (hud != null && hud.BlocksKeyboard);
-            bool pointerBlocked = blocked || (hud != null && hud.BlocksPointer);
+            bool pointerBlocked = blocked || PersistentWorld.UI.QuestWindow.PointerOnUI || (hud != null && hud.BlocksPointer);
             Vector2 aim = Vector2.right, target = Position.Value + aim;
             if (Camera.main != null) { target = Camera.main.ScreenToWorldPoint(Input.mousePosition); aim = target - Position.Value; }
             if (!blocked)
@@ -87,7 +87,7 @@ namespace PersistentWorld.Networking
         [Rpc(SendTo.Server, RequireOwnership = true)]
         public void CommandRpc(byte command, ulong target, int first, int second)
         {
-            if (command <= (byte)PartyCommand.ResetPractice) NetworkGameWorld.Instance?.Command(OwnerClientId, (PartyCommand)command, target, first, second);
+            if (command <= (byte)PartyCommand.QuestAction) NetworkGameWorld.Instance?.Command(OwnerClientId, (PartyCommand)command, target, first, second);
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
         public void ItemRpc(byte command, string item, int slot)

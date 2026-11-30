@@ -13,7 +13,8 @@ namespace PersistentWorld.Networking
         private MenuPage poppedPage;
         private void ReleaseMenuStyle() => menuTheme.Dispose();
         private void CloseMenu() { menu = false; Send(PartyCommand.Menu); PersistentWorld.UI.UiSound.Close(); }
-        private void OpenMenuPage(MenuPage value) { page = value; scroll = menuScroll = Vector2.zero; }
+        private void OpenMenuPage(MenuPage value) { page = value; scroll = menuScroll = Vector2.zero; if (value == MenuPage.Skills) Send(PartyCommand.QuestAction, first: 4); }
+        internal void DismissForQuest() { menu = context = false; }
         private static string AccountTitle(bool demo) => demo ? "일회성 데모 계정" : "플레이어 계정";
         private static string AccountNotice(bool demo) => demo ? "로그아웃 시 진행 내용이 삭제됩니다." : "플레이어 코드로 진행 내용이 서버에 저장됩니다.";
 

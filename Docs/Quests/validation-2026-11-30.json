@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "baseCommit": "7bae815a3e7998946c385813883288d38dec7ad7",
+  "workingTreeChanges": true,
+  "protocol": 9,
+  "modelChecks": 104,
+  "runtimeChecks": 18,
+  "runtimePassed": true,
+  "partyChecks": 74,
+  "partyPassed": true,
+  "dialogueImportRoundTrip": true,
+  "windowsBuild": "Builds/QuestReview/PwaCoop.exe",
+  "executableSha256": "3C9791067814B6553D22F11EDCD560150CA2C31D78E5199167E52F858A532EBD",
+  "questRuntimeLog": "Library/Validation/quest-runtime-final-server.log",
+  "partyLog": "Library/Validation/Party-20261130-120122/server.log",
+  "screenshots": "Library/Validation/QuestScreensFinal",
+  "railwayDeployed": false,
+  "githubPushed": false,
+  "limitations": [
+    "Local Windows server/client smoke and 4-client regression only; no new Linux or Railway validation.",
+    "Manual game input was blocked by Windows Security permission dialog; visual QA used actual game-rendered screenshots.",
+    "Long-session remote combat stability is outside the quest check scope."
+  ]
+}

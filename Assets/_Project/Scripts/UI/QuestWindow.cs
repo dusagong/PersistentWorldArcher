@@ -1,0 +1,216 @@
+using System.Collections.Generic;
+using PersistentWorld.Networking;
+using PersistentWorld.Player;
+using UnityEngine;
+
+namespace PersistentWorld.UI
+{
+    public sealed class QuestWindow : MonoBehaviour
+    {
+        private static QuestWindow instance;
+        private NetworkGameWorld world;
+        private bool journal, reveal;
+        private int selected, historyIndex, sequence = -1;
+        private string previousNode = "";
+        private float openedAt;
+        private readonly List<string> history = new List<string>();
+        private readonly HashSet<string> captured = new HashSet<string>();
+        private GUIStyle body, heading, button, small, link;
+        private Font font;
+        private QuestPortraitSettings portraits;
+        private QuestFrame Frame => world != null ? world.Frame?.quest : null;
+        private bool Dialogue => Frame != null && (!string.IsNullOrEmpty(Frame.node) || Frame.craftOpen);
+        public static bool BlocksGameplay => instance != null && instance.Frame != null && (instance.journal || instance.Dialogue);
+        private static float Scale => Mathf.Max(.5f, Mathf.Min(Screen.width / 1280f, Screen.height / 720f));
+        private static float Width => Screen.width / Scale;
+        private static float Height => Screen.height / Scale;
+        private Rect Tracker => new Rect(Width - 318, 224, 306, 142);
+        public static bool PointerOnUI => instance != null && instance.Frame != null &&
+            (BlocksGameplay || instance.Tracker.Contains(new Vector2(Input.mousePosition.x / Scale, Height - Input.mousePosition.y / Scale)));
+        public void Bind(NetworkGameWorld value) { world = value; instance = this; }
+        private void OnDestroy() { if (instance == this) instance = null; }
+        private void LateUpdate()
+        {
+            string folder = NetworkSandbox.Argument("-pwa-quest-capture");
+            if (string.IsNullOrEmpty(folder) || Frame == null || Application.isBatchMode) return;
+            string stage = Frame.craftOpen ? (Frame.crafted ? "crafted" : "craft") : Frame.node;
+            if (string.IsNullOrEmpty(stage) || !captured.Add(stage)) return;
+            System.IO.Directory.CreateDirectory(folder);
+            reveal = true;
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, stage + ".png"));
+        }
+        private void Send(int action) => NetworkSandboxPlayer.LocalPlayer?.CommandRpc((byte)PartyCommand.QuestAction, 0, action, Frame?.sequence ?? 0);
+        private void Update()
+        {
+            var q = Frame;
+            if (q == null || world.Local == null) { journal = false; history.Clear(); return; }
+            if (q.sequence != sequence || q.node != previousNode)
+            {
+                if (!string.IsNullOrEmpty(q.node))
+                {
+                    if (q.node == "NPC_ROOT" || previousNode == "") history.Clear();
+                    history.Add(q.node); historyIndex = history.Count - 1;
+                    openedAt = Time.unscaledTime; reveal = false; journal = false;
+                    NetworkPartyHud.Instance?.DismissForQuest();
+                }
+                else history.Clear();
+                previousNode = q.node; sequence = q.sequence;
+            }
+            if (Input.GetKeyDown(KeyCode.Escape) && (Dialogue || journal)) { Close(); return; }
+            if (Input.GetKeyDown(KeyCode.J) && !Dialogue && !InventoryWindow.IsOpen && !BlacksmithWindow.IsOpen)
+            {
+                journal = !journal; selected = Mathf.Clamp(q.quest, 0, 3);
+                if (journal) NetworkPartyHud.Instance?.DismissForQuest();
+                NetworkSandboxPlayer.LocalPlayer?.CommandRpc((byte)PartyCommand.Menu, 0, journal ? 1 : 0, 0);
+                ItemWindows.ConsumeClose();
+            }
+        }
+        private void Close()
+        {
+            if (Dialogue) Send(9);
+            if (journal) { journal = false; NetworkSandboxPlayer.LocalPlayer?.CommandRpc((byte)PartyCommand.Menu, 0, 0, 0); }
+            ItemWindows.ConsumeClose();
+        }
+        private void EnsureStyles()
+        {
+            if (body != null) return;
+            font = Resources.Load<Font>("UI/Fonts/Galmuri11");
+            portraits = Resources.Load<QuestPortraitSettings>("Quests/PortraitSettings");
+            body = new GUIStyle(GUI.skin.label) { font = font, fontSize = 19, wordWrap = true, richText = false, normal = { textColor = new Color32(49, 43, 38, 255) } };
+            heading = new GUIStyle(body) { fontSize = 23, fontStyle = FontStyle.Bold };
+            small = new GUIStyle(body) { fontSize = 15 };
+            button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 17, wordWrap = true };
+            link = new GUIStyle(button) { fontStyle = FontStyle.Bold };
+        }
+        private static void Fill(Rect rect, Color color) { var old = GUI.color; GUI.color = color; GUI.DrawTexture(rect, Texture2D.whiteTexture); GUI.color = old; }
+        private static void Paper(Rect rect)
+        {
+            Fill(new Rect(rect.x + 4, rect.y + 5, rect.width, rect.height), new Color(0, 0, 0, .3f));
+            Fill(rect, new Color32(123, 93, 60, 255));
+            Fill(new Rect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6), new Color32(255, 252, 238, 255));
+        }
+        private string Expand(string text)
+        {
+            var q = Frame;
+            if (q == null) return text ?? "";
+            return (text ?? "").Replace("{NPC명}", q.speaker).Replace("{이동안내}", "W: 위  A: 왼쪽  S: 아래  D: 오른쪽")
+                .Replace("{평타키}", "마우스 오른쪽 버튼").Replace("{대시키}", "Space").Replace("{메뉴키}", "Esc")
+                .Replace("{상호작용키}", "F").Replace("{교체스킬명}", q.replacementName).Replace("{연습슬롯키}", q.replacementSlot == 1 ? "E" : "Q")
+                .Replace("{대상몬스터명}", "첫 필드의 근접 일반 몬스터").Replace("{재료명}", q.materialName)
+                .Replace("{필요수량}", "5").Replace("{보유수량}", q.materials.ToString()).Replace("{제작장비명}", q.equipmentName);
+        }
+        private string Objective()
+        {
+            var q = Frame;
+            if (q.quest >= 4) return "튜토리얼을 모두 마쳤습니다.";
+            if (!q.accepted) return "대장장이에게 F로 말을 걸어 퀘스트를 수락하세요.";
+            if (q.quest == 0) return new[] { "표시된 지점까지 이동하기", "표시된 허수아비에 평타 맞히기 0/1", "Space로 대시 사용하기 0/1", "대장장이에게 보고하기" }[Mathf.Clamp(q.step, 0, 3)];
+            if (q.quest == 1) return new[] { "Esc → 스킬 또는 K로 스킬창 열기", "다른 일반 스킬을 Q/E에 교체하기 0/1", q.replacementName + " 사용하기 0/1", "대장장이에게 보고하기" }[Mathf.Clamp(q.step, 0, 3)];
+            if (q.quest == 2) return "첫 필드 일반 몬스터 처치 " + Mathf.Min(1, q.kills) + "/1\n" + q.materialName + " " + q.materials + "/5" + (q.kills > 0 && q.materials >= 5 ? "\n대장장이에게 보고하기" : "");
+            return q.crafted ? "제작창을 닫고 마무리 대사 듣기" : q.equipmentName + " 제작하기 0/1";
+        }
+        private void Portrait(Rect rect)
+        {
+            Sprite sprite = portraits != null ? portraits.npcPortrait : null;
+            if (sprite == null) sprite = world.QuestNpcPortrait;
+            if (sprite == null) { GUI.Label(rect, "NPC", heading); return; }
+            var r = sprite.rect;
+            float ratio = r.width / r.height;
+            float h = Mathf.Min(rect.height, rect.width / ratio), w = h * ratio;
+            var uv = new Rect(r.x / sprite.texture.width, r.y / sprite.texture.height, r.width / sprite.texture.width, r.height / sprite.texture.height);
+            GUI.DrawTextureWithTexCoords(new Rect(rect.center.x - w / 2, rect.yMax - h, w, h), sprite.texture, uv, true);
+        }
+        private void OnGUI()
+        {
+            if (Application.isBatchMode || Frame == null || world.Local == null) return;
+            EnsureStyles(); var old = GUI.matrix; GUI.matrix = Matrix4x4.Scale(Vector3.one * Scale);
+            try
+            {
+                if (!Dialogue && !journal)
+                {
+                    Paper(Tracker);
+                    if (GUI.Button(new Rect(Tracker.x + 10, Tracker.y + 8, 286, 28), "퀘스트 [J]", button))
+                    { journal = true; selected = Mathf.Clamp(Frame.quest, 0, 3); NetworkPartyHud.Instance?.DismissForQuest(); NetworkSandboxPlayer.LocalPlayer?.CommandRpc((byte)PartyCommand.Menu, 0, 1, 0); }
+                    GUI.Label(new Rect(Tracker.x + 12, Tracker.y + 42, 282, 26), Frame.quest < 4 ? TutorialQuestCatalog.Titles[Frame.quest] : "튜토리얼 완료", small);
+                    GUI.Label(new Rect(Tracker.x + 12, Tracker.y + 69, 282, 67), Objective(), small);
+                    DrawWorldTarget();
+                }
+                if (journal) DrawJournal();
+                if (Frame.craftOpen) DrawCraft();
+                else if (!string.IsNullOrEmpty(Frame.node)) DrawDialogue();
+            }
+            finally { GUI.matrix = old; }
+        }
+        private void DrawWorldTarget()
+        {
+            if (!Frame.accepted || Frame.quest != 0 || Frame.step > 1 || world.Local.area != (int)GameArea.Town || Camera.main == null) return;
+            Vector3 point = Camera.main.WorldToScreenPoint(Frame.step == 0 ? Frame.moveTarget : Frame.dummyTarget);
+            if (point.z < 0) return;
+            var rect = new Rect(point.x / Scale - 90, (Screen.height - point.y) / Scale - 64, 180, 50);
+            var old = GUI.color; GUI.color = Color.yellow;
+            GUI.Label(rect, Frame.step == 0 ? "▼ 이동 목표" : "▼ 평타 연습", heading); GUI.color = old;
+        }
+        private void DrawJournal()
+        {
+            var r = new Rect((Width - 850) / 2, Mathf.Max(30, (Height - 460) / 2), 850, 460); Paper(r);
+            GUI.Label(new Rect(r.x + 24, r.y + 18, 700, 35), "퀘스트 목록", heading);
+            for (int i = 0; i < 4; i++)
+            {
+                string state = i < Frame.quest ? "완료" : i == Frame.quest && Frame.accepted ? "진행 중" : i == Frame.quest ? "시작 가능" : "잠김";
+                if (GUI.Button(new Rect(r.x + 22, r.y + 76 + i * 67, 280, 55), TutorialQuestCatalog.Titles[i] + "\n" + state, button)) selected = i;
+            }
+            GUI.Label(new Rect(r.x + 330, r.y + 80, 485, 40), TutorialQuestCatalog.Titles[selected], heading);
+            string description = selected < Frame.quest ? "완료한 퀘스트입니다." : selected > Frame.quest ? "앞선 퀘스트를 완료하면 시작할 수 있습니다." : Objective();
+            GUI.Label(new Rect(r.x + 330, r.y + 139, 485, 205), description, body);
+            if (GUI.Button(new Rect(r.xMax - 150, r.yMax - 60, 125, 38), "닫기", button)) Close();
+        }
+        private void DrawCraft()
+        {
+            var r = new Rect((Width - 680) / 2, (Height - 390) / 2, 680, 390); Paper(r);
+            GUI.Label(new Rect(r.x + 25, r.y + 20, 620, 40), "첫 장비 제작", heading);
+            GUI.Label(new Rect(r.x + 30, r.y + 94, 610, 110), Frame.equipmentName + " 1개\n" + Frame.materialName + " " + Frame.materials + "/5  ·  추가 비용 없음", body);
+            string notice = TutorialQuestCatalog.Get(Frame.notice)?.text ?? Frame.notice;
+            GUI.Label(new Rect(r.x + 30, r.y + 220, 610, 80), Expand(notice), body);
+            GUI.enabled = !Frame.crafted && Frame.materials >= 5;
+            if (GUI.Button(new Rect(r.x + 360, r.yMax - 65, 130, 40), "제작", link)) Send(6);
+            GUI.enabled = true;
+            if (GUI.Button(new Rect(r.x + 510, r.yMax - 65, 130, 40), "닫기", button)) Send(7);
+        }
+        private void DrawDialogue()
+        {
+            var r = new Rect((Width - 920) / 2, Mathf.Clamp(Height - 330, 30, Height - 280), 920, 270); Paper(r);
+            Portrait(new Rect(r.x + 17, r.y + 48, 150, 182));
+            GUI.Label(new Rect(r.x + 185, r.y + 18, 630, 36), Frame.speaker, heading);
+            if (GUI.Button(new Rect(r.xMax - 44, r.y + 12, 30, 30), "×", button)) Close();
+            if (Frame.node == "NPC_ROOT")
+            {
+                GUI.Label(new Rect(r.x + 185, r.y + 62, 680, 55), "무엇을 도와줄까?", body);
+                if (GUI.Button(new Rect(r.x + 185, r.y + 125, 300, 44), Frame.quest < 4 ? "퀘스트 대화" : "튜토리얼 완료 안내", link)) Send(0);
+                if (GUI.Button(new Rect(r.x + 510, r.y + 125, 300, 44), "장비 제작 · 강화", button)) Send(1);
+                return;
+            }
+            string id = history.Count > 0 ? history[Mathf.Clamp(historyIndex, 0, history.Count - 1)] : Frame.node;
+            var node = TutorialQuestCatalog.Get(id);
+            if (node == null) return;
+            var text = Expand(node.text);
+            int count = reveal || historyIndex < history.Count - 1 ? text.Length : Mathf.Min(text.Length, Mathf.FloorToInt((Time.unscaledTime - openedAt) * (portraits != null ? portraits.charactersPerSecond : 38)));
+            GUI.Label(new Rect(r.x + 185, r.y + 65, 690, 132), text.Substring(0, count), body);
+            GUI.enabled = historyIndex > 0;
+            if (GUI.Button(new Rect(r.x + 185, r.y + 215, 105, 36), "이전", button)) { historyIndex--; reveal = true; }
+            GUI.enabled = true;
+            if (historyIndex < history.Count - 1)
+            {
+                if (GUI.Button(new Rect(r.xMax - 150, r.y + 215, 125, 36), "다음", button)) historyIndex++;
+            }
+            else if (node.choices != null && node.choices.Length > 0)
+            {
+                float width = Mathf.Min(270, 550f / node.choices.Length);
+                for (int i = 0; i < node.choices.Length; i++)
+                    if (GUI.Button(new Rect(r.x + 310 + i * (width + 12), r.y + 210, width, 44), Expand(node.choices[i].text), link))
+                    { if (count < text.Length) reveal = true; else Send(i); }
+            }
+            else if (GUI.Button(new Rect(r.xMax - 150, r.y + 215, 125, 36), node.next == "END" ? "확인" : "다음", link))
+            { if (count < text.Length) reveal = true; else Send(0); }
+        }
+    }
+}

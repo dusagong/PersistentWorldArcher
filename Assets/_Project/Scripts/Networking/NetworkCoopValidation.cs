@@ -92,7 +92,7 @@ namespace PersistentWorld.Networking
                     if (frame.players.First(p => p.name == "Member").hp != 0) Fail("dead party HP replication");
                     if (world.Local.area == (int)GameArea.BossArena)
                         foreach (string texture in new[] { "DeathGhost", "DeathGravestone" })
-                            if (!frame.sprites.Any(s => s.texture >= 0 && world.assets.textures[s.texture].name == texture)) Fail("death sprite replication " + texture);
+                            if (!frame.sprites.Any(s => s.texture >= 0 && world.assets.TryGet(s.texture, out Texture2D image) && image.name == texture)) Fail("death sprite replication " + texture);
                     Debug.Log("PWA_PARTY_DEATH_REPLICATION_OK");
                     break;
                 case 25:
