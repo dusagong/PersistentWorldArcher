@@ -34,7 +34,9 @@ namespace PersistentWorld.Networking
             step = 0; replacement = 0; replacementSlot = -1;
             originalSlots = slots == null ? null : (int[])slots.Clone();
         }
-        public bool Ready(int materialCount) => accepted && (quest < 2 ? step >= 3 : quest == 2 ? kills > 0 && materialCount >= 5 : quest == 3 && crafted);
+        public bool Ready(int materialCount) => IsReady(quest, step, kills, materialCount, accepted, crafted);
+        public static bool IsReady(int quest, int step, int kills, int materials, bool accepted, bool crafted) =>
+            accepted && (quest < 2 ? step >= 3 : quest == 2 ? kills > 0 && materials >= 5 : quest == 3 && crafted);
         public bool Finish(int materialCount)
         {
             if (!Ready(materialCount)) return false;

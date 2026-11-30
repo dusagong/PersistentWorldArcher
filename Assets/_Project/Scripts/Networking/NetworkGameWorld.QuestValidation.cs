@@ -28,6 +28,8 @@ namespace PersistentWorld.Networking
             }
             void Npc()
             { Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) + Vector2.left); Interact(id); }
+            Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) + Vector2.left);
+            yield return new WaitForSeconds(1);
             Npc(); yield return new WaitForSeconds(2);
             Send(); yield return new WaitForSeconds(2); NextUntilClosed();
             if (!Check(Quest(id).accepted && Quest(id).step == 0, "accept movement quest")) yield break;

@@ -66,6 +66,22 @@ namespace PersistentWorld.Editor
                     Check(TutorialQuestCatalog.Get(node.next) != null, "next target " + node.id);
             }
             PartyValidation.Run();
+            Check(QuestUiLayout.Marker(new QuestFrame()) == "!", "available NPC marker");
+            Check(QuestUiLayout.Marker(new QuestFrame { accepted = true }) == "...", "unfinished NPC marker");
+            Check(QuestUiLayout.Marker(new QuestFrame { accepted = true, step = 3 }) == "?", "ready NPC marker");
+            Check(QuestUiLayout.Marker(new QuestFrame { quest = 2, accepted = true, kills = 1, materials = 4 }) == "...", "material shortage keeps progress marker");
+            Check(QuestUiLayout.Marker(new QuestFrame { quest = 2, accepted = true, kills = 1, materials = 5 }) == "?", "material requirement controls marker");
+            Check(QuestUiLayout.Marker(new QuestFrame { quest = 4 }) == "", "no marker after final quest");
+            Check(QuestUiLayout.PlayerSpeaker("{플레이어명}", "검수") && QuestUiLayout.PlayerSpeaker("검수", "검수") && !QuestUiLayout.PlayerSpeaker("{NPC명}", "검수"), "dialogue speaker identity");
+            foreach (var size in new[] { new Vector2(1280, 720), new Vector2(1707, 720), new Vector2(1280, 960) })
+            {
+                Rect panel = QuestUiLayout.Dialogue(size.x, size.y);
+                Check(panel.xMin >= 0 && panel.xMax <= size.x && panel.yMin >= 0 && panel.yMax <= size.y && panel.width > 920 && panel.height > 270, "larger dialogue within viewport " + size);
+                var guide = new Rect(size.x - 330, 12, 318, 220);
+                var closedGuide = new Rect(guide.x, guide.y, guide.width, 40);
+                Rect tracker = QuestUiLayout.Tracker(guide, true), folded = QuestUiLayout.Tracker(closedGuide, false);
+                Check(tracker.y > guide.yMax && folded.y > closedGuide.yMax && folded.y < tracker.y && folded.height < tracker.height, "tracker follows guide and folds " + size);
+            }
             Directory.CreateDirectory("Library/Validation");
             File.WriteAllText("Library/Validation/quest-validation.json", JsonUtility.ToJson(new Result { checks = checks, passed = true }, true));
             Debug.Log("PWA_QUEST_VALIDATION_OK " + checks);

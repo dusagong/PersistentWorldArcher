@@ -91,12 +91,17 @@ namespace PersistentWorld.Networking
         }
         private Rect GuideRect => new Rect(Mathf.Max(12, Width - GuideWidth - 12), 12, GuideWidth,
             GuideOpen ? GuideHeader + GuideRows.GetLength(0) * GuideRow + 14 : GuideHeader);
+        public Rect ControlGuideBounds => GuideRect;
 
         private void ToggleGuide()
         {
-            guideOpen = !GuideOpen;
-            PlayerPrefs.SetInt(GuidePref, guideOpen.Value ? 1 : 0);
+            SetControlGuideOpen(!GuideOpen);
             if (guideOpen.Value) PersistentWorld.UI.UiSound.Open(); else PersistentWorld.UI.UiSound.Close();
+        }
+        public void SetControlGuideOpen(bool open, bool remember = true)
+        {
+            guideOpen = open;
+            if (remember) PlayerPrefs.SetInt(GuidePref, open ? 1 : 0);
         }
 
         private static string AreaTitle(GameArea area) => area switch

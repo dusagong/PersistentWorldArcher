@@ -1,0 +1,19 @@
+using PersistentWorld.Networking;
+using UnityEngine;
+
+namespace PersistentWorld.UI
+{
+    public static class QuestUiLayout
+    {
+        public static Rect Tracker(Rect guide, bool open) => new Rect(guide.x, guide.yMax + 8, guide.width, open ? 156 : 40);
+        public static Rect Dialogue(float width, float height) => new Rect((width - Mathf.Min(1160, width - 48)) / 2, height - 332, Mathf.Min(1160, width - 48), 308);
+        public static string Marker(QuestFrame quest)
+        {
+            if (quest == null || quest.quest >= TutorialQuestCatalog.Titles.Length) return "";
+            if (!quest.accepted) return "!";
+            return TutorialQuestState.IsReady(quest.quest, quest.step, quest.kills, quest.materials, quest.accepted, quest.crafted) ? "?" : "...";
+        }
+        public static bool PlayerSpeaker(string speaker, string nickname) => speaker == "플레이어" || speaker == "나" ||
+            speaker == "{플레이어}" || speaker == "{플레이어명}" || speaker == "{닉네임}" || (!string.IsNullOrEmpty(nickname) && speaker == nickname);
+    }
+}
