@@ -3,10 +3,12 @@ using UnityEngine;
 
 namespace PersistentWorld.World
 {
-    public enum BossClip { Move, Stand, ChargeWindup, ChargeRun, ChargeEnd, CannonForm, CannonHold, CannonFire, CannonReturn, QuakeWindup, QuakeSlam, QuakeRecover }
+    public enum BossClip { Move, Stand, ChargeWindup, ChargeRun, ChargeEnd, CannonForm, CannonHold, CannonFire, CannonReturn, QuakeWindup, QuakeSlam, QuakeRecover,
+        CannonUpForm, CannonUpFire, CannonUpReturn }
 
     // Resources/Boss 시트를 잘라 BossController가 지시하는 동작을 재생한다. 지시가 없으면 이동 시트를 반복한다.
     // 돌진(Pattern01) / 탄막·유도탄·디버프는 대포 변신(Pattern02·03·05) / 지진은 내려찍기(Pattern04).
+    // 전염탄은 박격포(BossCannonUp, 6×6). 이 시트가 없으면 보통 대포 동작으로 대신한다.
     // 크기는 이동 시트 첫 프레임 키가 bodyHeight × 스케일이 되도록 맞추고, 모든 보스 시트에 같은 배율을 쓴다.
     [DefaultExecutionOrder(-100)]
     [RequireComponent(typeof(SpriteRenderer))]
@@ -26,6 +28,11 @@ namespace PersistentWorld.World
         private static readonly Dictionary<string, (int Columns, int Rows)> Sheets = new Dictionary<string, (int, int)>
         {
             { "Move", (6, 4) }, { "Charge", (6, 6) }, { "Cannon", (6, 6) }, { "Quake", (6, 6) }
+        };
+        // 없어도 되는 시트 (없으면 그 동작은 비슷한 다른 동작으로 대신한다)
+        private static readonly Dictionary<string, (int Columns, int Rows)> OptionalSheets = new Dictionary<string, (int, int)>
+        {
+            { "CannonUp", (6, 6) }
         };
 
         [SerializeField, Tooltip("스케일 1일 때 이동 시트 첫 프레임 몸 높이(월드 단위)")] private float bodyHeight = 1.4f;
@@ -48,8 +55,13 @@ namespace PersistentWorld.World
         public Sprite HomingBall { get; private set; } // 원래 유도탄 크기(스케일)에서 그대로 보이도록 1유닛 크기
         public Sprite[] DebuffRock { get; private set; }
 
-        private static Clip Define(BossClip clip) => clip switch
+        private Clip Define(BossClip clip) => clip switch
         {
+            // 박격포 (시트 번호는 1부터): 1~13 웅크려 바위 덩어리로 변신하고 18(대포)로 조준하며 대기 → 18을 세 번 잠깐 멈췄다가 19~36 쏘고 연기가 걷힘 → 13~1 역순으로 골렘으로
+            // 대포는 오른쪽 위로 쏘는 그림이라 왼쪽을 노리면 뒤집힌다. 14~17(대포가 나오는 장면)은 쓰지 않는다.
+            BossClip.CannonUpForm => frames.ContainsKey("CannonUp") ? new Clip("CannonUp", Concat(Range(0, 13), new[] { 17 }), true) : Define(BossClip.CannonForm),
+            BossClip.CannonUpFire => frames.ContainsKey("CannonUp") ? new Clip("CannonUp", Concat(new[] { 17, 17, 17 }, Range(18, 36)), true) : Define(BossClip.CannonFire),
+            BossClip.CannonUpReturn => frames.ContainsKey("CannonUp") ? new Clip("CannonUp", Reverse(Range(0, 13)), true, returnsToMove: true) : Define(BossClip.CannonReturn),
             BossClip.Stand => new Clip("Quake", new[] { 0 }, null, loop: true),
             BossClip.ChargeWindup => new Clip("Charge", Range(0, 18), true),
             BossClip.ChargeRun => new Clip("Charge", Range(18, 28), true, loop: true),
@@ -148,6 +160,12 @@ namespace PersistentWorld.World
                 Sprite[] sliced = SpriteSheetSlicer.Slice(texture, sheet.Value.Columns, sheet.Value.Rows, ppu, first.height, "Boss" + sheet.Key);
                 if (sliced == null) return;
                 frames[sheet.Key] = sliced;
+            }
+            foreach (var sheet in OptionalSheets)
+            {
+                Texture2D texture = SpriteSheetSlicer.Load("Boss/Boss" + sheet.Key, sheet.Value.Columns, sheet.Value.Rows);
+                Sprite[] sliced = SpriteSheetSlicer.Slice(texture, sheet.Value.Columns, sheet.Value.Rows, ppu, first.height, "Boss" + sheet.Key);
+                if (sliced != null) frames[sheet.Key] = sliced;
             }
             BarrageBall = Single("Boss/BossBarrageBall", barrageBallSize);
             HomingBall = Single("Boss/BossHomingBall", 1f);

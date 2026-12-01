@@ -928,7 +928,7 @@ namespace PersistentWorld.World
             }
             // ② 고정: 줄이 밝게 번쩍이며 멈춘다. 이때 옆으로 빠지거나 구르기로 넘어야 한다
             path.Cancel();
-            BossTelegraph locked = BossTelegraph.Rect(start, end, beamWidth, beamLockTime, Red(new Color(.95f, 1f, .6f), new Color(1f, .75f, .6f)));
+            BossTelegraph locked = BossTelegraph.Rect(start, end, beamWidth, beamLockTime, Red(new Color(.7f, 1f, .3f), new Color(1f, .45f, .32f))); // 고정: 밝은 초록(붉은 상태는 밝은 빨강). 흰빛 없이
             Shake(.05f, beamLockTime);
             yield return new WaitForSeconds(beamLockTime);
             locked.Fire();

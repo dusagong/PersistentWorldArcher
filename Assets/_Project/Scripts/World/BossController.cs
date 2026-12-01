@@ -7,7 +7,8 @@ using UnityEngine;
 namespace PersistentWorld.World
 {
     // 보스 (기획서 기준)
-    // - 일반 패턴 5종(돌진, 탄막, 유도탄, 지진, 디버프 구체)을 patternInterval(3초)마다 랜덤으로 재생한다.
+    // - 일반 패턴 6종(돌진, 탄막, 유도탄, 지진, 전염탄, 지진 파동)을 patternInterval(3초)마다 랜덤으로 재생한다.
+    //   돌진이 벽에 부딪히면 천장에서 바위가 떨어진다.
     //   돌진은 chargeMinDistance보다 멀리 있는 플레이어가 있을 때(chargePriority 확률로 우선), 지진은 quakeTriggerDistance 안에 있을 때(quakePriority 확률로 우선) 고른다.
     // - 패턴 사이에는 가까운 플레이어와 거리를 두며 천천히 움직인다.
     // - HP가 phaseTwoHealthRatio 이하가 되면 페이즈 전환 패턴(20초, 조각상 4개, 십자가 안전지대, 즉사기) 후 2페이즈로 들어간다.
@@ -16,7 +17,8 @@ namespace PersistentWorld.World
     [RequireComponent(typeof(Health))]
     public sealed class BossController : MonoBehaviour
     {
-        private enum Pattern { Charge, Barrage, Homing, Earthquake, Debuff }
+        private enum Pattern { Charge, Barrage, Homing, Earthquake, Debuff, QuakeRings }
+        private static readonly int PatternCount = System.Enum.GetValues(typeof(Pattern)).Length;
         public enum TestStartPhase { Phase1, PhaseTransition, Phase2 }
 
         private const float PlayerRadius = .3f;
@@ -148,9 +150,32 @@ namespace PersistentWorld.World
         public Sprite[] QuakeDebris => quakeDebrisSprites;
         [SerializeField, Tooltip("내려찍을 때 화면 흔들림 세기 (0이면 끔)")] private float quakeShake = .45f;
 
-        [Header("디버프 구체 (탄막보다 크기 5배, 속도 1.5배 느림)")]
-        [SerializeField] private int debuffDamage = 8;
-        [SerializeField] private float debuffWarnTime = .6f;
+        [Header("전염탄 (한 명을 노려 전염 지대를 만든다)")]
+        [SerializeField, Tooltip("원이 노린 사람을 따라다니는 시간(초). 2페이즈는 경고 배율이 붙는다")] private float infectionLockTime = 2.2f;
+        [SerializeField, Tooltip("대포에서 쏜 포탄이 포물선을 그려 떨어지기까지(초)")] private float infectionFlightTime = 1.1f;
+        [SerializeField, Tooltip("전염 지대 반지름 (착탄 폭발 범위도 같다)")] private float infectionRadius = 3.5f;
+        [SerializeField, Tooltip("착탄 폭발 피해")] private int infectionBlastDamage = 20;
+        [SerializeField, Tooltip("전염 지대가 남아 있는 시간(초)")] private float infectionDuration = 8f;
+        [SerializeField, Tooltip("전염 지대 위에 있을 때 틱 피해 (디버프 상태라 실제로는 2배)")] private int infectionTickDamage = 3;
+        [SerializeField, Tooltip("틱 간격(초)")] private float infectionTickInterval = .5f;
+        [SerializeField, Tooltip("맞거나 밟으면 걸리는 디버프(받는 피해 2배) 시간(초). 밟고 있으면 계속 새로 걸린다")] private float infectionDebuffSeconds = 6f;
+
+        [Header("낙석 (돌진이 벽에 부딪히면 떨어지는 바위)")]
+        [SerializeField] private float rockfallRadius = 1.3f;
+        [SerializeField] private int rockfallDamage = 14;
+
+        [Header("지진 파동 (고리 모양 충격파가 차례로 터진다)")]
+        [SerializeField, Tooltip("고리 경계 반지름 (안쪽부터). 0~첫 값이 첫 고리, 첫 값~둘째 값이 둘째 고리...")] private float[] ringEdges = { 2.8f, 5.6f, 9f };
+        [SerializeField, Tooltip("첫 고리가 터지기까지(초)")] private float ringFirstWarn = 1.5f;
+        [SerializeField, Tooltip("다음 고리가 터지기까지 간격(초)")] private float ringGap = .8f;
+        [SerializeField] private int ringDamage = 16;
+
+        [Header("돌진 연계")]
+        [SerializeField, Tooltip("돌진이 벽에 부딪히면 주변에 떨어지는 바위 수 (1페이즈)")] private int crashRocks = 4;
+        [SerializeField, Tooltip("2페이즈 마지막 충돌 때 떨어지는 바위 수")] private int phaseTwoCrashRocks = 6;
+        [SerializeField, Tooltip("2페이즈 연속 돌진 중간 충돌(튕겨 나가는 벽)마다 떨어지는 바위 수")] private int phaseTwoBounceRocks = 3;
+        [SerializeField, Tooltip("충돌 지점에서 바위가 퍼지는 반지름")] private float crashRockSpread = 4.5f;
+        [SerializeField, Tooltip("충돌 낙석 경고 시간(초)")] private float crashRockWarn = .9f;
 
         [Header("페이즈 전환")]
         [SerializeField] private float transitionDuration = 20f;
@@ -184,6 +209,10 @@ namespace PersistentWorld.World
 
         private readonly List<BossTelegraph> telegraphs = new List<BossTelegraph>();
         private readonly List<GameObject> transitionObjects = new List<GameObject>();
+        // 패턴이 남긴 고리 경고 (보스가 쓰러지거나 초기화되면 함께 치운다)
+        private readonly List<GameObject> patternObjects = new List<GameObject>();
+        private bool hasForcedPattern;
+        private Pattern forcedPattern;
         private Health health;
         private Collider2D bodyCollider;
         private BossSpriteAnimator art;
@@ -195,6 +224,7 @@ namespace PersistentWorld.World
         private bool inQuakeJump;
         private int summoning;
         private Vector3 quakeBaseScale;
+        private bool ringSquash; // 3단 내려찍기로 몸을 눌렀다 펴는 중 (중간에 끊기면 Cleanup이 원래 크기로)
         private Vector2 quakeGround;
 
         // 다른 담당자가 패턴/페이즈 전환 동안 true로 유지할 수 있다. 이 동안 넉백이 막힌다.
@@ -264,9 +294,13 @@ namespace PersistentWorld.World
                 transform.position = quakeGround;
                 inQuakeJump = false;
             }
+            if (ringSquash) { transform.localScale = quakeBaseScale; ringSquash = false; }
             foreach (GameObject obj in transitionObjects)
                 if (obj != null) Destroy(obj);
             transitionObjects.Clear();
+            foreach (GameObject obj in patternObjects)
+                if (obj != null) Destroy(obj);
+            patternObjects.Clear();
             summoning = 0;
             performing = false;
             inTransition = false;
@@ -329,13 +363,14 @@ namespace PersistentWorld.World
         // 그 외에는 거리 조건을 만족하는 패턴 중에서 직전 패턴을 빼고 고른다. 탄막·유도탄·디버프는 항상 후보라 비지 않는다.
         private Pattern ChoosePattern()
         {
+            if (hasForcedPattern) { hasForcedPattern = false; return forcedPattern; }
             bool quakedLast = hasLastPattern && lastPattern == Pattern.Earthquake;
             if (!quakedLast && CanUse(Pattern.Earthquake) && Random.value < quakePriority) return Pattern.Earthquake;
             bool chargedLast = hasLastPattern && lastPattern == Pattern.Charge;
             if (!chargedLast && CanUse(Pattern.Charge) && Random.value < chargePriority) return Pattern.Charge;
 
             var options = new List<Pattern>();
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < PatternCount; i++)
                 if (CanUse((Pattern)i)) options.Add((Pattern)i);
             if (hasLastPattern && options.Count > 1) options.Remove(lastPattern);
             return options[Random.Range(0, options.Count)];
@@ -349,6 +384,8 @@ namespace PersistentWorld.World
                 case Pattern.Earthquake:
                     Transform nearest = NearestPlayer();
                     return nearest != null && Vector2.Distance(nearest.position, Position) <= quakeTriggerDistance;
+                // 전염 지대가 깔려 있을 때 지진 파동까지 겹치면 피할 곳이 없다
+                case Pattern.QuakeRings: return !InfectionActive();
                 default: return true;
             }
         }
@@ -361,7 +398,8 @@ namespace PersistentWorld.World
                 case Pattern.Barrage: return Barrage();
                 case Pattern.Homing: return Homing();
                 case Pattern.Earthquake: return Earthquake();
-                default: return DebuffOrb();
+                case Pattern.QuakeRings: return QuakeRings();
+                default: return InfectionShell();
             }
         }
 
@@ -433,6 +471,8 @@ namespace PersistentWorld.World
                 }
                 // 벽에 들이받는 순간 내려찍기처럼 돌이 크게 튄다
                 if (!health.IsDead) GroundBurst.Rubble(end, 1.6f, quakeDebrisSprites, 24, 8, ChargeRubbleLinger, 1f);
+                // 벽에 부딪힐 때마다 천장이 흔들려 주변에 바위가 떨어진다 (2페이즈 중간 충돌은 조금, 마지막 충돌은 많이)
+                if (!health.IsDead) CrashRockfall(end, i == count - 1 ? (phaseTwo ? phaseTwoCrashRocks : crashRocks) : phaseTwoBounceRocks);
                 yield return new WaitForSeconds(.12f);
             }
             if (bodyCollider != null) bodyCollider.isTrigger = false;
@@ -590,30 +630,307 @@ namespace PersistentWorld.World
         private void SetSquash(float amount) =>
             transform.localScale = new Vector3(quakeBaseScale.x * amount, quakeBaseScale.y / amount, quakeBaseScale.z);
 
-        // 디버프 구체: 탄막보다 5배 크고 1.5배 느림. 맞으면 피해 + 10초간 받는 피해 2배, 주는 피해 1.5배
-        private IEnumerator DebuffOrb()
+        // ---------- 낙석 ----------
+
+        // 돌진이 벽에 부딪힌 자리 주변으로 바위가 떨어진다 (보스는 다음 동작을 이어 간다)
+        private void CrashRockfall(Vector2 crash, int count)
         {
-            Transform target = RandomPlayer();
-            if (target == null) yield break;
-            Vector2 aim = (Vector2)target.position - Position;
-            Vector2 dir = aim.sqrMagnitude > .01f ? aim.normalized : Vector2.right;
-            float warn = Warn(debuffWarnTime);
-            BossTelegraph line = Track(BossTelegraph.Rect(Position, Position + dir * 8f, .9f, warn, debuffColor));
-            Animate(BossClip.CannonForm, warn, dir);
-            yield return new WaitForSeconds(warn);
-            Fire(line);
-            Animate(BossClip.CannonFire, .5f, dir);
-            Projectile orb = Shoot(dir, barrageSpeed * SpeedScale / 1.5f, 3.5f, debuffDamage, debuffColor);
-            orb.HitRadius *= 5f;
-            orb.InflictsVulnerability = true;
-            if (Animated && art.DebuffRock != null)
+            if (count <= 0) return;
+            if (quakeShake > 0f) CameraFollow.Shake(quakeShake * .7f, .3f);
+            var used = new List<Vector2> { crash };
+            for (int i = 0; i < count; i++)
             {
-                UseArt(orb, art.DebuffRock[0]);
-                orb.gameObject.AddComponent<SpriteFrameLoop>().Play(art.DebuffRock);
+                Vector2 spot = OpenSpot(() => ClampToArena(crash + Random.insideUnitCircle * crashRockSpread), used, rockfallRadius * 1.4f);
+                used.Add(spot);
+                StartCoroutine(DropRock(spot, crashRockWarn + i * .12f, rockfallRadius, rockfallDamage));
             }
-            else orb.GetComponent<PlaceholderVisual>().Configure(debuffColor, new Vector2(.65f, .65f));
+        }
+
+        // 바닥 경고 → 하늘에서 바위가 떨어져 닿는 순간 범위 피해
+        private IEnumerator DropRock(Vector2 spot, float warn, float radius, int damage)
+        {
+            BossTelegraph mark = Circle(spot, radius, warn);
+            float fall = Mathf.Min(.45f, warn * .6f);
+            yield return new WaitForSeconds(warn - fall);
+            if (health.IsDead) yield break;
+            GolemFallingRock.Spawn(spot, fall, RockSprite, radius * 1.3f);
+            yield return new WaitForSeconds(fall);
+            if (health.IsDead) yield break;
+            Fire(mark);
+            HitPlayers(p => Vector2.Distance(p, spot) <= radius + PlayerRadius, damage);
+            GroundBurst.Rubble(spot, radius, quakeDebrisSprites, 12, 5, 1f, .7f);
+        }
+
+        // roll로 뽑은 자리 중 이미 쓴 자리들과 gap 이상 떨어진 곳 (12번 안에 못 찾으면 마지막 자리)
+        private static Vector2 OpenSpot(System.Func<Vector2> roll, List<Vector2> used, float gap)
+        {
+            Vector2 spot = roll();
+            for (int i = 0; i < 12 && used.Exists(u => Vector2.Distance(u, spot) < gap); i++) spot = roll();
+            return spot;
+        }
+
+        // 떨어지는 바위 그림: 지진 돌조각 중 가장 큰 것 (없으면 네모 도형)
+        private Sprite RockSprite
+        {
+            get
+            {
+                Sprite best = null;
+                if (quakeDebrisSprites != null)
+                    foreach (Sprite sprite in quakeDebrisSprites)
+                        if (sprite != null && (best == null || sprite.bounds.size.sqrMagnitude > best.bounds.size.sqrMagnitude)) best = sprite;
+                return best;
+            }
+        }
+
+        // ---------- 지진 파동 ----------
+
+        // 지진 파동: 내려찍으면 보스를 중심으로 고리 모양 충격파가 하나씩 차례로 터진다.
+        // 1페이즈는 안쪽에서 바깥으로, 2페이즈는 방향이 무작위. 방금 터진 고리 안으로 들어가야 다음 고리를 피한다.
+        // 거리와 상관없이 쓰므로 멀리 있는 플레이어도 위치를 바꿔야 한다.
+        private IEnumerator QuakeRings()
+        {
+            if (ringEdges == null || ringEdges.Length == 0) yield break;
+            patternObjects.RemoveAll(o => o == null);
+            Vector2 center = Position;
+            int count = ringEdges.Length;
+            bool outward = !phaseTwo || Random.value < .5f;
+            float first = Warn(ringFirstWarn), gap = Warn(ringGap);
+            var rings = new GolemRingWarning[count];
+            var fireAt = new float[count];
+            for (int step = 0; step < count; step++)
+            {
+                int band = outward ? step : count - 1 - step;
+                float inner = band == 0 ? 0f : ringEdges[band - 1];
+                fireAt[band] = Time.time + first + step * gap;
+                rings[band] = GolemRingWarning.Spawn(center, inner, ringEdges[band], fireAt[band], SlamColor(step, count));
+                // 순서 미리보기: 터질 차례대로 한 번씩 빠르게 번쩍인다 (2페이즈 랜덤 방향도 미리 읽을 수 있게)
+                rings[band].Preview(Time.time + .15f + step * .18f);
+                patternObjects.Add(rings[band].gameObject);
+            }
+
+            quakeBaseScale = transform.localScale;
+            ringSquash = true;
+            for (int step = 0; step < count && !health.IsDead; step++)
+            {
+                int band = outward ? step : count - 1 - step;
+                // 단계가 올라갈수록 세진다 (0 = 첫 타, 1 = 마지막 타)
+                float k = count > 1 ? step / (float)(count - 1) : 1f;
+                bool last = step == count - 1;
+                // 다음 고리가 터질 때까지 주먹을 들어 올린다
+                float wait = fireAt[band] - Time.time;
+                if (Animated) art.Play(BossClip.QuakeWindup, Mathf.Max(.05f, wait));
+                if (wait > 0f) yield return new WaitForSeconds(wait);
+                if (health.IsDead) break;
+                float inner = band == 0 ? 0f : ringEdges[band - 1], outer = ringEdges[band];
+                if (rings[band] != null) rings[band].Fire();
+                HitPlayers(p =>
+                {
+                    float d = Vector2.Distance(p, center);
+                    return d >= inner - PlayerRadius && d <= outer + PlayerRadius;
+                }, ringDamage);
+
+                Color color = SlamColor(step, count);
+                BossTelegraph.Shockwave(center, outer, color);
+                // 고리를 따라 흙이 튄다 (온라인 신호 수를 생각해 몇 군데만, 뒤로 갈수록 많이)
+                int bursts = band == 0 ? 1 : 4;
+                float mid = band == 0 ? 0f : (inner + outer) * .5f;
+                float turn = Random.Range(0f, 360f);
+                for (int i = 0; i < bursts; i++)
+                    GroundBurst.Rubble(center + Direction(turn + i * 360f / bursts) * mid, Mathf.Min(1.4f, (outer - inner) * .5f), quakeDebrisSprites,
+                        Mathf.RoundToInt(Mathf.Lerp(8f, 14f, k)), Mathf.RoundToInt(Mathf.Lerp(3f, 5f, k)), 0f, Mathf.Lerp(.7f, 1f, k));
+                // 고리를 따라 바위 송곳이 솟는다 (가운데 원은 반지름 60% 자리에)
+                float spikeRadius = band == 0 ? outer * .6f : mid;
+                int spikes = band == 0 ? 5 : 7;
+                float spikeTurn = Random.Range(0f, 360f);
+                for (int i = 0; i < spikes; i++)
+                {
+                    Vector2 at = center + Direction(spikeTurn + (i + Random.Range(-.25f, .25f)) * 360f / spikes) * spikeRadius;
+                    GolemRockSpike.Spawn(at, RockSprite, Mathf.Lerp(.8f, 1.35f, k) * Random.Range(.85f, 1.1f), Random.Range(0f, .06f));
+                }
+                // 마지막 한 방: 땅이 쩍 갈라진다
+                if (last) GolemCracks.Spawn(center, Mathf.Max(4f, ringEdges[count - 1] * .75f), 7);
+                if (quakeShake > 0f) CameraFollow.Shake(quakeShake * Mathf.Lerp(.4f, 1.1f, k), Mathf.Lerp(.2f, .45f, k));
+                if (Animated) art.Play(BossClip.QuakeSlam, .3f);
+                StartCoroutine(SlamSquash(Mathf.Lerp(1.07f, 1.22f, k)));
+                yield return new WaitForSeconds(Mathf.Min(.3f, gap * .4f));
+            }
+            if (Animated && !health.IsDead) art.Play(BossClip.QuakeRecover, .6f);
             yield return new WaitForSeconds(.3f);
-            Animate(BossClip.CannonReturn, .9f);
+            if (ringSquash) { transform.localScale = quakeBaseScale; ringSquash = false; }
+        }
+
+        // 3단 내려찍기 색: 붉은 계열로 통일하고 뒤로 갈수록 진하게 (옅은 빨강 → 빨강 → 짙은 진홍)
+        private Color SlamColor(int step, int count)
+        {
+            float k = count > 1 ? step / (float)(count - 1) : 1f;
+            Color light = new Color(1f, .45f, .38f), red = telegraphColor, deep = new Color(.78f, .04f, .1f);
+            return k < .5f ? Color.Lerp(light, red, k * 2f) : Color.Lerp(red, deep, (k - .5f) * 2f);
+        }
+
+        // 내려찍는 순간 몸이 납작하게 눌렸다가 돌아온다 (뒤로 갈수록 세게)
+        private IEnumerator SlamSquash(float amount)
+        {
+            const float back = .18f;
+            for (float t = 0f; t < back && ringSquash; t += Time.deltaTime)
+            {
+                SetSquash(Mathf.Lerp(amount, 1f, t / back));
+                yield return null;
+            }
+            if (ringSquash) SetSquash(1f);
+        }
+
+        // ---------- 테스트 (플레이 중 인스펙터 ⋮ 메뉴에서 다음 패턴을 고른다) ----------
+        [ContextMenu("테스트: 다음 패턴 = 전염탄")] private void TestInfection() => ForceNext(Pattern.Debuff);
+        [ContextMenu("테스트: 다음 패턴 = 지진 파동")] private void TestQuakeRings() => ForceNext(Pattern.QuakeRings);
+        [ContextMenu("테스트: 다음 패턴 = 돌진 (멀리 있어야 함)")] private void TestCharge() => ForceNext(Pattern.Charge);
+        [ContextMenu("테스트: 지금 2페이즈로 (전환 없이)")] private void TestPhaseTwo() { phaseTwo = true; TintPhaseTwo(); }
+        private void ForceNext(Pattern pattern) { forcedPattern = pattern; hasForcedPattern = true; }
+
+        // 디버프 구체: 탄막보다 5배 크고 1.5배 느림. 맞으면 피해 + 10초간 받는 피해 2배, 주는 피해 1.5배
+        // 전염탄: 한 명을 노려(어그로) 큰 원이 그 사람을 따라다니다가 멈추고, 하늘로 쏜 전염탄이 떨어져 폭발한다.
+        // 떨어진 자리에는 전염 지대가 남아 위에 있으면 계속 피해 + 디버프(받는 피해 2배). 노려진 사람은 팀원에게서 멀리 가야 한다.
+        // 2페이즈에 플레이어가 2명 이상이면 두 명을 동시에 노린다.
+        private IEnumerator InfectionShell()
+        {
+            List<Transform> players = AlivePlayers();
+            if (players.Count == 0) yield break;
+            int count = phaseTwo ? Mathf.Min(2, players.Count) : 1;
+            var targets = new List<Transform>();
+            for (int i = 0; i < count; i++)
+            {
+                Transform pick = players[Random.Range(0, players.Count)];
+                players.Remove(pick);
+                targets.Add(pick);
+            }
+
+            float lockTime = Warn(infectionLockTime);
+            float flight = infectionFlightTime;
+            Vector2 aim = (Vector2)targets[0].position - Position; // 대포 방향 (오른쪽 위 그림을 노리는 쪽으로 뒤집는다)
+            var spots = new Vector2[count];
+            var circles = new BossTelegraph[count];
+            var lines = new BossTelegraph[count];
+            var reticles = new InfectionReticle[count];
+            for (int i = 0; i < count; i++)
+            {
+                spots[i] = ClampToArena(targets[i].position);
+                circles[i] = Track(BossTelegraph.Circle(spots[i], infectionRadius, lockTime + CannonUpFlashDelay + flight, debuffColor));
+                lines[i] = Track(BossTelegraph.Rect(Position, spots[i], .22f, lockTime, debuffColor).Steady(.5f));
+                // 바깥에서 조여 오는 고리: 다 조이면 발사 (남은 시간이 보인다)
+                reticles[i] = InfectionReticle.Spawn(spots[i], infectionRadius, lockTime, debuffColor);
+                patternObjects.Add(reticles[i].gameObject);
+            }
+            Animate(BossClip.CannonUpForm, Mathf.Min(.3f, lockTime * .5f), aim); // 빠른 변신
+
+            // 조준: 원이 대상을 따라다닌다 (끝나기 직전에 멈춰 마지막에 피할 틈을 준다)
+            float lockEnd = Time.time + lockTime;
+            float freezeAt = lockEnd - Mathf.Min(.45f, lockTime * .3f);
+            while (Time.time < lockEnd)
+            {
+                if (health.IsDead) yield break;
+                for (int i = 0; i < count; i++)
+                {
+                    if (Time.time < freezeAt && targets[i] != null && targets[i].GetComponent<Health>() is Health h && !h.IsDead)
+                        spots[i] = ClampToArena(targets[i].position);
+                    if (circles[i] != null) circles[i].transform.position = spots[i];
+                    if (lines[i] != null) lines[i].Reshape(Position, spots[i], .22f);
+                    if (reticles[i] != null) reticles[i].Center = spots[i];
+                }
+                yield return null;
+            }
+
+            // 발사: 대포 입구에서 높이 솟은 포탄이 포물선을 그리며 표시된 자리로 떨어진다
+            Sprite shell = Animated && art.DebuffRock != null && art.DebuffRock.Length > 0 ? art.DebuffRock[0] : RockSprite;
+            Animate(BossClip.CannonUpFire, CannonUpFireTime, aim);
+            for (int i = 0; i < count; i++)
+            {
+                if (lines[i] != null) { telegraphs.Remove(lines[i]); lines[i].Cancel(); }
+                if (reticles[i] != null) Destroy(reticles[i].gameObject);
+            }
+            // 포탄은 불꽃이 번쩍이는 장면(21번)에 맞춰 나간다
+            yield return new WaitForSeconds(CannonUpFlashDelay);
+            if (health.IsDead) yield break;
+            Vector2 mouth = CannonMouth();
+            for (int i = 0; i < count; i++)
+            {
+                float peak = Mathf.Max(4f, Vector2.Distance(mouth, spots[i]) * .6f);
+                GolemArcShell.Spawn(mouth, spots[i], flight, peak, shell, 1.8f, debuffColor, poison: true);
+            }
+            if (quakeShake > 0f) CameraFollow.Shake(quakeShake * .6f, .25f);
+            yield return new WaitForSeconds(flight);
+            if (health.IsDead) yield break;
+
+            // 착탄: 폭발 피해 + 디버프, 그리고 전염 지대
+            for (int i = 0; i < count; i++)
+            {
+                Fire(circles[i]);
+                Vector2 spot = spots[i];
+                InfectPlayers(p => Vector2.Distance(p, spot) <= infectionRadius, infectionBlastDamage);
+                BossTelegraph.Shockwave(spot, infectionRadius * 1.1f, debuffColor);
+                StartCoroutine(SecondShockwave(spot)); // 0.12초 뒤 한 겹 더
+                InfectionSplash.Spawn(spot, infectionRadius, debuffColor);
+                GroundBurst.Rubble(spot, infectionRadius * .5f, quakeDebrisSprites, 10, 6, 0f, .9f);
+                InfectionZone zone = InfectionZone.Spawn(spot, infectionRadius, infectionDuration, debuffColor);
+                patternObjects.Add(zone.gameObject);
+                StartCoroutine(InfectionTicks(zone));
+            }
+            if (quakeShake > 0f) CameraFollow.Shake(quakeShake * 1.3f, .45f);
+            Animate(BossClip.CannonUpReturn, .35f, aim); // 빠른 변신 해제
+            yield return new WaitForSeconds(.3f);
+        }
+
+        private IEnumerator SecondShockwave(Vector2 spot)
+        {
+            yield return new WaitForSeconds(.12f);
+            BossTelegraph.Shockwave(spot, infectionRadius * 1.5f, Color.Lerp(debuffColor, Color.white, .3f));
+        }
+
+        // 전염 지대 위에 있는 플레이어에게 일정 간격으로 피해 + 디버프
+        private IEnumerator InfectionTicks(InfectionZone zone)
+        {
+            yield return new WaitForSeconds(.3f); // 폭발 피해와 겹치지 않게 첫 틱은 조금 뒤
+            while (zone != null && zone.Alive && !health.IsDead)
+            {
+                InfectionZone z = zone;
+                InfectPlayers(p => z != null && z.Contains(p), infectionTickDamage);
+                yield return new WaitForSeconds(Mathf.Max(.1f, infectionTickInterval));
+            }
+        }
+
+        // 피해를 먼저 주고 디버프를 건다 (그 틱 피해까지 2배가 되지 않게)
+        private void InfectPlayers(System.Predicate<Vector2> inside, int damage)
+        {
+            foreach (Transform player in AlivePlayers())
+            {
+                if (!inside(player.position)) continue;
+                Health h = player.GetComponent<Health>();
+                h.TryDamage(damage, Faction.Enemy, gameObject);
+                if (h.IsDead) continue;
+                (player.GetComponent<CombatStatus>() ?? player.gameObject.AddComponent<CombatStatus>()).ApplyVulnerability(infectionDebuffSeconds);
+            }
+        }
+
+        // 박격포 한 발 동작 시간 (18번 세 번 + 19~36번 = 21장), 그중 불꽃이 번쩍이는 21번(6번째 장)까지 걸리는 시간
+        private const float CannonUpFireTime = 1.4f;
+        private const float CannonUpFlashDelay = CannonUpFireTime * 5f / 21f;
+
+        // 하늘 대포 입구 위치: 그림 영역(모든 프레임 합친 크기)의 아래에서 65% 높이가 세운 대포의 입구다
+        private Vector2 CannonMouth()
+        {
+            if (Animated && GetComponent<SpriteRenderer>() is SpriteRenderer visual && visual.sprite != null)
+            {
+                // 박격포 그림에서 불꽃 중심: 그림 영역의 왼쪽에서 66%, 아래에서 66% (왼쪽을 볼 때는 좌우가 뒤집힌다)
+                Bounds b = visual.bounds;
+                float x = visual.flipX ? b.max.x - b.size.x * .66f : b.min.x + b.size.x * .66f;
+                return new Vector2(x, b.min.y + b.size.y * .66f);
+            }
+            return Position + Vector2.up * 1.2f;
+        }
+
+        private bool InfectionActive()
+        {
+            foreach (GameObject obj in patternObjects)
+                if (obj != null && obj.GetComponent<InfectionZone>() != null) return true;
+            return false;
         }
 
         // 페이즈 전환: 20초 동안 보스 정지. 조각상 4개를 모두 부수면 그중 1곳에 십자가 안전지대가 생긴다.

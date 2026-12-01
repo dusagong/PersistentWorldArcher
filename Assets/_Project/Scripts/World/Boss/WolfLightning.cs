@@ -149,14 +149,17 @@ namespace PersistentWorld.World
         public static void Sparks(Vector2 center, float radius, int count = 2)
         {
             if (WolfFxNet.Send(WolfFxNet.Sparks, center, Vector2.zero, radius, count)) return;
+            // 몸 둘레에 겹쳐 그려지므로 흰 심지가 몸 테두리를 하얗게 보이게 한다: 초록으로 물들여 띄운다
             for (int i = 0; i < count; i++)
-                Spawn(Spark(), center + Random.insideUnitCircle * radius, Random.Range(0f, 360f), Random.Range(.4f, .7f), 1f, .14f, Random.value < .5f, 0f);
+                Spawn(Spark(), center + Random.insideUnitCircle * radius, Random.Range(0f, 360f), Random.Range(.4f, .7f), 1f, .14f, Random.value < .5f, 0f, tint: SparkTint);
         }
 
         // 그림 하나를 띄운다. length: 그림의 기준 길이가 이만큼(유닛) 되게, thick: 굵기 배율,
         // life: 원래 길이 대비 재생 시간(기본 .22 기준), glowSize: 밑에 깔 빛 번짐 크기(0이면 없음)
         // flash: 임팩트 프레임(2번째)이 뜨는 순간 화면을 이만큼 번쩍 (0이면 없음)
-        private static void Spawn(Sheet sheet, Vector2 at, float angle, float length, float thick, float life, bool flipX, float glowSize, bool flipY = false, float flash = 0f)
+        private static readonly Color SparkTint = new Color(.5f, 1f, .25f, .85f);
+
+        private static void Spawn(Sheet sheet, Vector2 at, float angle, float length, float thick, float life, bool flipX, float glowSize, bool flipY = false, float flash = 0f, Color? tint = null)
         {
             if (sheet == null) return;
             var obj = new GameObject("Wolf Lightning");
@@ -166,6 +169,7 @@ namespace PersistentWorld.World
             var sr = obj.AddComponent<SpriteRenderer>();
             sr.sortingOrder = Order;
             WolfRed.Apply(sr);
+            if (tint.HasValue) sr.color = tint.Value;
             sr.flipX = flipX;
             sr.flipY = flipY;
 
