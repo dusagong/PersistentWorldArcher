@@ -49,6 +49,8 @@ namespace PersistentWorld.Networking
         private GameArea bossResultArea;
         private int previousWolfParty;
         private NetworkGameView view;
+        // 클라이언트 화면에 그려진 그림 (id = SpriteFrame.id). 화면 연출(나무 뒤 실루엣)이 읽기만 한다
+        public SpriteRenderer ClientVisual(int id) => view != null ? view.Visual(id) : null;
         public Vector3 RenderedPosition(int visual, Vector3 fallback) => view != null ? view.Position(visual, fallback) : fallback;
         private NetworkPartyHud hud;
         private float nextFrame;
@@ -602,6 +604,7 @@ namespace PersistentWorld.Networking
                     view.Clear();
                     WolfPuppet.Remove();
                     pendingWolfFx.Clear();
+                    ClearBossWarnings();
                     gameCamera.transform.position = CameraTarget(local);
                     cameraBase = gameCamera.transform.position; cameraBaseReady = true;
                     gameCamera.backgroundColor = mapBackgrounds[viewedArea];
@@ -643,6 +646,17 @@ namespace PersistentWorld.Networking
                 }
             }
             catch (Exception error) { Debug.LogWarning("Game frame rejected: " + error.Message); }
+        }
+        // 클라이언트가 다른 구역으로 옮겨 가면, 이 PC가 신호를 받아 직접 그린 보스 경고를 모두 지운다.
+        // "지워/터져" 신호는 그 구역에 있는 사람에게만 가므로, 죽어서 마을로 가면 못 받고 옛 경고가 보스방에 남기 때문이다.
+        private void ClearBossWarnings()
+        {
+            WolfSliceZone.ClearAll(); // 클라이언트 조각은 신호를 보내지 않고 지우기만 한다
+            foreach (BossTelegraph t in FindObjectsByType<BossTelegraph>(FindObjectsSortMode.None)) Destroy(t.gameObject);
+            foreach (ChargeWarning w in FindObjectsByType<ChargeWarning>(FindObjectsSortMode.None)) Destroy(w.gameObject);
+            foreach (WolfAimPath a in FindObjectsByType<WolfAimPath>(FindObjectsSortMode.None)) Destroy(a.gameObject);
+            if (clientDoom != null) Destroy(clientDoom.gameObject);
+            clientDoom = null;
         }
         // 피격 연출의 밀리는 방향을 정할 때 쓴다 (때린 사람은 전송하지 않으므로 가장 가까운 플레이어로 본다)
         private Vector2 NearestPlayerPosition(Vector3 from)

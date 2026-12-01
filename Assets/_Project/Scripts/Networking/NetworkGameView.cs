@@ -222,6 +222,8 @@ namespace PersistentWorld.Networking
                 first = next; position = next.frame.position; angle = next.frame.angle;
             }
         }
+        // 화면에 그려진 그림 (나무 뒤 실루엣처럼 화면 연출이 읽기만 한다)
+        public SpriteRenderer Visual(int id) => actors.TryGetValue(id, out SpriteRenderer visual) ? visual : null;
         public Vector3 Position(int id, Vector3 fallback) => actors.TryGetValue(id, out SpriteRenderer visual) ? visual.transform.position : fallback;
         public void Flash(int id) { if (actors.ContainsKey(id)) flashes[id] = Time.unscaledTime + .16f; }
         // attacker: 때린 쪽으로 볼 위치(가장 가까운 플레이어). 큰 그림(보스)은 덜 밀린다.

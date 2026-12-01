@@ -97,6 +97,8 @@ namespace PersistentWorld.World
 
         private void Update()
         {
+            // 안전장치: 경고 시간이 한참 지나도 터지지 않았으면 주인이 사라진 조각이다 (보스 초기화 신호를 놓친 경우 등). 치운다.
+            if (firedAt < 0f && Time.time - startTime > warnTime + 3f) { Destroy(gameObject); return; }
             if (ghost)
             {
                 if (firedAt >= 0f ? Time.time - firedAt > .35f : plain && Time.time - startTime > warnTime) Destroy(gameObject);

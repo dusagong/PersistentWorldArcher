@@ -19,7 +19,14 @@ namespace PersistentWorld.Combat
         public float OutgoingMultiplier => Vulnerable ? 1.5f : 1f;
         // 기둥처럼 땅에 박힌 대상은 넉백으로 밀리지 않는다 (피해는 그대로 받는다)
         public bool Immovable { get; set; }
-        public void ApplyVulnerability(float seconds = 10f) => vulnerableUntil = Time.time + Mathf.Max(0, seconds);
+        public float VulnerableRemaining => Mathf.Max(0f, vulnerableUntil - Time.time);
+        // 약화를 걸면 몸에 표시(보라 고리 + 금 간 방패)도 붙인다
+        public void ApplyVulnerability(float seconds = 10f)
+        {
+            vulnerableUntil = Time.time + Mathf.Max(0, seconds);
+            // 늑대 보스의 그로기(받는 피해 2배)는 쓰러지는 동작·스파크로 이미 보여서 표시를 붙이지 않는다
+            if (seconds > 0f && GetComponent<VulnerableMarker>() == null && GetComponent<WolfBossController>() == null) gameObject.AddComponent<VulnerableMarker>();
+        }
         public void Cleanse() => vulnerableUntil = slowedUntil = 0;
         public void ResetState() { vulnerableUntil = displacedUntil = slowedUntil = 0; }
 
