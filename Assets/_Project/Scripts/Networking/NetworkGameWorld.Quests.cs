@@ -13,9 +13,8 @@ namespace PersistentWorld.Networking
     {
         private sealed class QuestConversation
         {
-            public string node = "", notice = "";
+            public string node = "";
             public int sequence;
-            public bool craft;
         }
         private readonly Dictionary<ulong, QuestConversation> questConversations = new Dictionary<ulong, QuestConversation>();
         private readonly Dictionary<ulong, GameObject> questDummies = new Dictionary<ulong, GameObject>();
@@ -129,7 +128,7 @@ namespace PersistentWorld.Networking
         }
         private void QuestClose(ulong id)
         {
-            if (questConversations.TryGetValue(id, out var c) && (!string.IsNullOrEmpty(c.node) || c.craft)) { c.node = ""; c.craft = false; c.sequence++; }
+            if (questConversations.TryGetValue(id, out var c) && !string.IsNullOrEmpty(c.node)) { c.node = ""; c.sequence++; }
             if (Actors.TryGetValue(id, out var actor)) actor.SetMenuOpen(false);
         }
         private void QuestShow(ulong id, string node)
@@ -150,8 +149,8 @@ namespace PersistentWorld.Networking
             if (!manager.IsServer || !Actors.TryGetValue(id, out var actor) || actor.Health.IsDead) return;
             var q = Quest(id); var c = Conversation(id);
             if (action == 4) { if (q.OpenSkills()) characters[id].Dirty = true; return; }
-            if (sequence != c.sequence) return;
             if (action == 9) { QuestClose(id); return; }
+            if (sequence != c.sequence) return;
             if (c.node == "NPC_ROOT")
             {
                 if (!AtQuestNpc(id)) { QuestClose(id); return; }
@@ -166,17 +165,9 @@ namespace PersistentWorld.Networking
                     q.quest == 2 ? (q.Ready(QuestMaterials(id)) ? "Q03_012" : QuestMaterials(id) < 5 ? "Q03_009" : "Q03_010") : q.crafted ? "Q04_010" : "Q04_009";
                 QuestShow(id, node); return;
             }
-            if (action == 6 && c.craft && AtQuestNpc(id) && q.quest == 3 && q.accepted && !q.crafted)
+            if (action == 6) return; // Removed tutorial-only crafting endpoint. Use the normal item RPC.
+            if (action == 7 && q.quest == 3 && q.accepted && string.IsNullOrEmpty(c.node))
             {
-                var inventory = characters[id].For(actor.Loadout.Class).Inventory;
-                if (inventory.TryExchange(new[] { new ItemAmount(ItemCatalog.MaterialOne, 5) }, new[] { new ItemAmount(QuestEquipment, 1) }, out string reason))
-                { q.crafted = true; characters[id].Dirty = true; c.notice = "Q04_006"; }
-                else c.notice = reason;
-                return;
-            }
-            if (action == 7 && c.craft)
-            {
-                c.craft = false;
                 if (q.crafted) QuestShow(id, "Q04_010"); else QuestClose(id);
                 return;
             }
@@ -187,7 +178,8 @@ namespace PersistentWorld.Networking
             { if ((uint)action >= current.choices.Length) return; next = current.choices[action].next; }
             else { if (action != 0) return; next = current.next; }
             if (c.node == "Q01_005" || c.node == "Q01_007" || c.node == "Q01_009" || c.node == "Q02_004" || c.node == "Q02_005" || c.node == "Q02_007") next = "END";
-            if (c.node == "Q04_005" || c.node == "Q04_009") { c.node = ""; c.craft = true; c.notice = ""; c.sequence++; return; }
+            if (c.node == "Q04_005" || c.node == "Q04_009")
+            { QuestClose(id); smithRequests.TryGetValue(id, out int request); smithRequests[id] = request + 1; return; }
             if (c.node == "Q01_014" || c.node == "Q02_013" || c.node == "Q03_013" || c.node == "Q04_012")
             {
                 if (q.quest < 4 && q.Finish(QuestMaterials(id))) { characters[id].Dirty = true; ClearQuestClient(id); }
@@ -203,13 +195,15 @@ namespace PersistentWorld.Networking
             for (int slot = 0; slot < 2; slot++)
                 if (q.Replace(slot, (int)actor.Loadout.Slots[slot])) { characters[id].Dirty = true; QuestShow(id, "Q02_006"); break; }
         }
+        public bool IsTutorialCraft(string item) => Frame?.quest is QuestFrame q && q.quest == 3 && q.accepted && !q.crafted && item == QuestEquipment;
+        private bool IsTutorialCraft(ulong id, string item) => Quest(id).quest == 3 && Quest(id).accepted && !Quest(id).crafted && item == QuestEquipment;
         private QuestFrame CaptureQuest(ulong id)
         {
             var q = Quest(id); var c = Conversation(id);
             ItemCatalog.TryGet(ItemCatalog.MaterialOne, out var material); ItemCatalog.TryGet(QuestEquipment, out var equipment);
             int slot = Array.IndexOf(Actors[id].Loadout.Slots, (SkillId)q.replacement);
             return new QuestFrame { quest = q.quest, step = q.step, accepted = q.accepted, kills = q.kills, materials = QuestMaterials(id), crafted = q.crafted,
-                node = c.node, sequence = c.sequence, craftOpen = c.craft, notice = c.notice, speaker = TutorialQuestCatalog.Get(c.node)?.speaker.Replace("{NPC명}", "대장장이") ?? "대장장이", materialName = material?.Name ?? "재료 1", equipmentName = equipment?.Name ?? "장갑",
+                node = c.node, sequence = c.sequence, speaker = TutorialQuestCatalog.Get(c.node)?.speaker.Replace("{NPC명}", "대장장이") ?? "대장장이", materialName = material?.Name ?? "재료 1", equipmentName = equipment?.Name ?? "장갑",
                 replacementName = SkillCatalog.Name(q.replacement == 0 ? SkillCatalog.ForClass(Actors[id].Loadout.Class).First(s => !Actors[id].Loadout.Slots.Contains(s)) : (SkillId)q.replacement), replacementSlot = slot,
                 moveTarget = QuestMoveTarget, dummyTarget = questDummies.TryGetValue(id, out var dummy) && dummy != null ? (Vector2)dummy.transform.position : QuestDummyTarget };
         }

@@ -271,6 +271,8 @@ namespace PersistentWorld.Networking
             actors[leader].Health.Invulnerable = false;
             actors[leader].Health.TryDamage(10000, Faction.Enemy);
             yield return new WaitForSeconds(.5f);
+            Require(world.Parties.Members[leader].Area == GameArea.BossArena && actors[leader].Health.IsDead && world.DefeatRemaining(GameArea.BossArena) > 4, "wipe waits with five-second defeat countdown");
+            yield return new WaitForSeconds(5.2f);
             Require(world.Parties.BossParty == 0 && world.Parties.Members[leader].Area == GameArea.Town && !actors[leader].Health.IsDead, "solo party wipe releases boss room and returns to town");
             // A respawn can already have chased a player during the AI checks above.
             // Require replacement of the killed instance and restoration of the live population.
@@ -287,6 +289,8 @@ namespace PersistentWorld.Networking
             Require(profile.Inventory.GetCount(ItemCatalog.MaterialOne) == 10 && profile.Inventory.GetCount(ItemCatalog.MaterialTwo) == 5, "field drops collected exactly once into owning inventory");
             profile.Inventory.AddItem(MonsterDropTable.HealthPotion, 2);
             profile.Inventory.AddItem(MonsterDropTable.ManaPotion, 2);
+            world.ItemAction(member, ItemCommand.AssignPotion, MonsterDropTable.HealthPotion, 0);
+            world.ItemAction(member, ItemCommand.AssignPotion, MonsterDropTable.ManaPotion, 1);
             world.ItemAction(member, ItemCommand.AssignPotion, MonsterDropTable.HealthPotion, 0);
             world.ItemAction(member, ItemCommand.AssignPotion, MonsterDropTable.ManaPotion, 1);
             ArcherController potionUser = actors[member];

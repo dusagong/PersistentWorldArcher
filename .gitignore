@@ -43,6 +43,7 @@ Assets/Cainos/
 Assets/Cainos.meta
 
 # Deployment credentials and local-only configuration
+node_modules/
 Deploy/.local/
 .env
 .env.*

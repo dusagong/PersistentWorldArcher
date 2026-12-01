@@ -151,7 +151,8 @@ namespace PersistentWorld.Networking
                     world.Frame.bossHp / (float)world.Frame.bossMax, new Color(.82f, .18f, .24f));
             }
             if (GameAreas.IsBoss(me.area) && !string.IsNullOrEmpty(world.Frame.bossNotice)) PersistentWorld.World.BossWarningBanner.Draw(world.Frame.bossNotice, Width, 134);
-            if (me.hp == 0) DrawNotice("사망\n" + (GameAreas.IsBoss(me.area) ? "보스전 종료 또는 힐러 부활까지 대기" : "10초 후 마을 귀환"), Height / 2f - 35, 400, RpgGuiTheme.Red);
+            if (world.Frame.bossDefeatRemaining > 0) DrawNotice("토벌 실패\n" + Mathf.CeilToInt(world.Frame.bossDefeatRemaining) + "초 후 마을로 이동", Height / 2f - 35, 440, RpgGuiTheme.Red);
+            else if (me.hp == 0) DrawNotice("사망\n" + (GameAreas.IsBoss(me.area) ? "보스전 종료 또는 힐러 부활까지 대기" : "10초 후 마을 귀환"), Height / 2f - 35, 400, RpgGuiTheme.Red);
             if (!menu && !ItemWindows.BlocksGameplay && !string.IsNullOrEmpty(world.Frame.prompt))
                 DrawNotice(world.Frame.prompt, CombatTop - 12, 400, RpgGuiTheme.Gold, true);
             if (!menu && me.area == (int)GameArea.Tutorial)

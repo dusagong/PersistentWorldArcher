@@ -28,6 +28,7 @@ namespace PersistentWorld.Networking
             public string[] potionSlots;
             public long[] potionReadyTicks;
             public TutorialQuestState quests;
+            public bool starterSuppliesGiven;
         }
 
         private sealed class Character
@@ -42,6 +43,7 @@ namespace PersistentWorld.Networking
             public CharacterClass InitialClass;
             public SkillLoadout.OnlineState Skills;
             public TutorialQuestState Quests = new TutorialQuestState();
+            public bool StarterSuppliesGiven;
             public readonly string[] PotionSlots = new string[2];
             public readonly long[] PotionReadyTicks = new long[2];
             public float PotionRemaining(int slot) =>
@@ -152,6 +154,7 @@ namespace PersistentWorld.Networking
                         throw new InvalidDataException("Invalid online character record.");
                     character.Skills = save.skills;
                     character.Quests = save.quests ?? new TutorialQuestState();
+                    character.StarterSuppliesGiven = save.starterSuppliesGiven;
                     character.Name = save.name;
                     for (int slot = 0; slot < character.PotionSlots.Length; slot++)
                     {
@@ -184,6 +187,13 @@ namespace PersistentWorld.Networking
             Character character = characters[id];
             if (character.Skills != null) actor.Loadout.ImportOnline(character.Skills);
             else actor.Loadout.SelectClass(character.InitialClass);
+            if (!character.StarterSuppliesGiven && character.For(actor.Loadout.Class).Inventory.TryExchange(Array.Empty<ItemAmount>(),
+                new[] { new ItemAmount(MonsterDropTable.HealthPotion, 10), new ItemAmount(MonsterDropTable.ManaPotion, 10) }, out _))
+            {
+                character.PotionSlots[0] ??= MonsterDropTable.HealthPotion;
+                character.PotionSlots[1] ??= MonsterDropTable.ManaPotion;
+                character.StarterSuppliesGiven = true; character.Dirty = true;
+            }
             actor.GetComponent<PlayerEquipment>().Bind(character.For(actor.Loadout.Class));
             actor.Loadout.Changed += () =>
             {
@@ -205,7 +215,7 @@ namespace PersistentWorld.Networking
         {
             if (character.Demo || !character.Dirty) return true;
             var save = new CharacterSave { name = character.Name, skills = character.Skills, inventories = new string[3],
-                potionSlots = character.PotionSlots, potionReadyTicks = character.PotionReadyTicks, quests = character.Quests };
+                potionSlots = character.PotionSlots, potionReadyTicks = character.PotionReadyTicks, quests = character.Quests, starterSuppliesGiven = character.StarterSuppliesGiven };
             for (int i = 0; i < save.inventories.Length; i++)
                 if (character.Inventories[i] != null) save.inventories[i] = InventorySaveStore.Encode(character.Inventories[i]);
             if (!InventorySaveStore.TryWrite(character.Path, JsonUtility.ToJson(save), out string error))
@@ -274,7 +284,11 @@ namespace PersistentWorld.Networking
                     if (!NearSmith(id, actor, 2.5f)) { Message(id, "대장장이 가까이에서 제작할 수 있습니다."); return; }
                     if (command == ItemCommand.Upgrade) success = profile.TryUpgradeWeapon(out reason);
                     else if (ItemCatalog.TryGet(item, out ItemDefinition definition) && definition.CanEquip(profile.Class))
-                        success = EquipmentCrafting.TryCraft(profile.Inventory, item, out reason);
+                    {
+                        bool tutorial = IsTutorialCraft(id, item);
+                        success = EquipmentCrafting.TryCraft(profile.Inventory, item, out reason, tutorial);
+                        if (success && tutorial) { Quest(id).crafted = true; character.Dirty = true; }
+                    }
                     else { success = false; reason = "현재 직업의 제작 장비가 아닙니다."; }
                     break;
                 case ItemCommand.Use:
@@ -320,6 +334,7 @@ namespace PersistentWorld.Networking
 
         private void Award(GameArea room)
         {
+            CreateVictoryPortal(room);
             // 딜량표: 보스방에 있던 파티원 전원을 넣는다 (피해를 못 줬어도)
             int party = Parties.RoomParty(room);
             var fighters = Parties.Group(party).Where(m => m.Area == room && Actors.ContainsKey(m.Id)).ToArray();

@@ -69,8 +69,8 @@ namespace PersistentWorld.Networking
     [Serializable] public sealed class QuestFrame
     {
         public int quest, step, kills, materials, sequence, replacementSlot;
-        public bool accepted, crafted, craftOpen;
-        public string node, speaker, materialName, equipmentName, replacementName, notice;
+        public bool accepted, crafted;
+        public string node, speaker, materialName, equipmentName, replacementName;
         public Vector2 moveTarget, dummyTarget;
     }
 }

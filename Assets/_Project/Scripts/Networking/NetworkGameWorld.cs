@@ -305,9 +305,23 @@ namespace PersistentWorld.Networking
         {
             if (!manager.IsServer || !Actors.TryGetValue(id, out ArcherController actor) || actor.Health.IsDead ||
                 Vector2.Distance(actor.transform.position, portal.transform.position) > 1.3f) return;
+            GameArea sourceArea = Parties.Members[id].Area;
+            if (DefeatRemaining(sourceArea) > 0) return;
+            if (victoryPortals.TryGetValue(sourceArea, out var victory) && victory == portal)
+            {
+                int index = 0;
+                foreach (var member in Parties.Group(Parties.Members[id].Party).Where(m => m.Area == sourceArea))
+                    ReturnToTownAt(member.Id, ClearLanding(FountainArrival() + Vector2.right * (.5f * index++)));
+                return;
+            }
             if (portal.Destination == "BossArena" || portal.Destination == "WolfArena")
             {
                 GameArea room = portal.Destination == "WolfArena" ? GameArea.WolfArena : GameArea.BossArena;
+                int previousOwner = room == GameArea.WolfArena ? previousWolfParty : previousBossParty;
+                if (Parties.RoomParty(room) == 0 && (previousOwner != 0 || victoryPortals.ContainsKey(room) || defeatEnds.ContainsKey(room)))
+                {
+                    if (room == GameArea.WolfArena) ResetWolf(); else ResetBoss();
+                }
                 ServerWorldEntity entity = room == GameArea.WolfArena ? wolf : boss;
                 if (entity == null) { Message(id, "보스가 아직 준비되지 않았습니다."); return; }
                 SyncMembers();
@@ -326,25 +340,24 @@ namespace PersistentWorld.Networking
                 {
                     if (member.Area != room) continue;
                     if (field is GameArea target && !Actors[member.Id].Health.IsDead)
-                        Teleport(member.Id, target, mapSpawns[(int)target]);
+                        TravelTo(member.Id, room, target);
                     else ReturnToTown(member.Id);
                 }
             }
-            else if (portal.Destination == "Field") Teleport(id, GameArea.Field, mapSpawns[(int)GameArea.Field]);
-            else if (portal.Destination == "Field2") Teleport(id, GameArea.Field2, mapSpawns[(int)GameArea.Field2]);
-            else if (portal.Destination == "Town") ReturnToTown(id);
+            else if (portal.Destination == "Field") TravelTo(id, sourceArea, GameArea.Field);
+            else if (portal.Destination == "Field2") TravelTo(id, sourceArea, GameArea.Field2);
+            else if (portal.Destination == "Town") TravelTo(id, sourceArea, GameArea.Town);
         }
         public void ReturnToTown(ulong id)
         {
             if (!Actors.TryGetValue(id, out ArcherController actor)) return;
-            Teleport(id, GameArea.Town, TownSpawn(id));
-            if (actor.Health.IsDead) actor.Health.Revive(1, 3); else actor.Health.Heal(actor.Health.Maximum);
-            actor.Mana.RestoreAtTown();
+            ReturnToTownAt(id, Origin(GameArea.Town) + TownSpawn(id));
         }
         private Vector2 TownSpawn(ulong id) => mapSpawns[(int)GameArea.Town] + new Vector2((int)(id % 4) - 1.5f, 0);
         public void Teleport(ulong id, GameArea area, Vector2 local)
         {
             if (!Actors.TryGetValue(id, out ArcherController actor)) return;
+            QuestClose(id);
             if (area != GameArea.Tutorial) ClearPractice(id);
             actor.Skills.Cancel(); actor.SetMenuOpen(false); actor.SetExternalMovement(Vector2.zero, Vector2.right);
             actor.GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
@@ -385,13 +398,7 @@ namespace PersistentWorld.Networking
                     }
             SyncMembers(); Parties.Expire(Time.unscaledTime);
             // 보스방마다: 들어간 파티가 전멸하면 마을로
-            foreach (GameArea room in GameAreas.BossRooms)
-            {
-                int party = Parties.RoomParty(room);
-                if (party == 0) continue;
-                PartyMember[] fighting = Parties.Group(party).Where(p => p.Area == room).ToArray();
-                if (fighting.Length > 0 && fighting.All(p => !p.Alive)) foreach (PartyMember member in fighting) ReturnToTown(member.Id);
-            }
+            TickBattleTravel();
             if (previousBossParty != 0 && Parties.BossParty == 0) ResetBoss();
             previousBossParty = Parties.BossParty;
             int wolfParty = Parties.RoomParty(GameArea.WolfArena);
@@ -422,6 +429,7 @@ namespace PersistentWorld.Networking
                 frame.tutorial = tutorialProgress.TryGetValue(recipient, out int progress) ? progress : 0;
                 frame.practice = PracticeTargets(recipient);
                 frame.quest = CaptureQuest(recipient);
+                frame.bossDefeatRemaining = DefeatRemaining((GameArea)area);
                 frame.bossResult = bossResult != null && area == (int)bossResultArea && bossResult.rows.Any(r => r.id == recipient) ? bossResult : null;
                 smithRequests.TryGetValue(recipient, out frame.smithRequest);
                 if (Parties.Invitations.TryGetValue(recipient, out PartyInvitation invitation))
@@ -439,6 +447,7 @@ namespace PersistentWorld.Networking
         }
         private void ResetBoss()
         {
+            ClearBattleTravel(GameArea.BossArena);
             if (bossResultArea == GameArea.BossArena) bossResult = null;
             if (boss != null) { boss.SetSimulation(false); Destroy(boss.gameObject); }
             ClearRoom(GameArea.BossArena);
@@ -449,6 +458,7 @@ namespace PersistentWorld.Networking
         // 늑대방을 비우고 새 늑대를 세운다 (파티가 나가거나 전멸했을 때)
         private void ResetWolf()
         {
+            ClearBattleTravel(GameArea.WolfArena);
             if (bossResultArea == GameArea.WolfArena) bossResult = null;
             if (wolf != null) { wolf.SetSimulation(false); Destroy(wolf.gameObject); }
             WolfWipeBanner.Hide();

@@ -25,19 +25,19 @@ namespace PersistentWorld.Items
         public static IReadOnlyList<EquipmentRecipe> All { get; } = recipes.AsReadOnly();
 
         public static EquipmentRecipe Find(string resultId) => recipes.Find(r => r.ResultId == resultId);
-        public static bool CanCraft(Inventory inventory, string resultId, out string reason)
+        public static bool CanCraft(Inventory inventory, string resultId, out string reason, bool allowOwned = false)
         {
             EquipmentRecipe recipe = Find(resultId);
             if (recipe == null) { reason = "장비 제작법이 없습니다."; return false; }
             if (inventory == null) { reason = "인벤토리가 준비되지 않았습니다."; return false; }
-            if (inventory.HasItem(resultId, 1) || (inventory.Owner != null && inventory.Owner.OwnsEquipment(resultId)))
+            if (!allowOwned && (inventory.HasItem(resultId, 1) || (inventory.Owner != null && inventory.Owner.OwnsEquipment(resultId))))
             { reason = "이미 보유한 장비입니다."; return false; }
             return inventory.CanExchange(recipe.Materials, new[] { new ItemAmount(resultId, 1) }, out reason);
         }
 
-        public static bool TryCraft(Inventory inventory, string resultId, out string reason)
+        public static bool TryCraft(Inventory inventory, string resultId, out string reason, bool allowOwned = false)
         {
-            if (!CanCraft(inventory, resultId, out reason)) return false;
+            if (!CanCraft(inventory, resultId, out reason, allowOwned)) return false;
             EquipmentRecipe recipe = Find(resultId);
             return inventory.TryExchange(recipe.Materials, new[] { new ItemAmount(resultId, 1) }, out reason);
         }

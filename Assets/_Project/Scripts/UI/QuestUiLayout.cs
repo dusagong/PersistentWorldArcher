@@ -5,6 +5,7 @@ namespace PersistentWorld.UI
 {
     public static class QuestUiLayout
     {
+        public static bool KeyboardAdvanceAllowed(QuestDialogueNode node) => node != null && (node.choices == null || node.choices.Length == 0);
         public static Rect Tracker(Rect guide, bool open) => new Rect(guide.x, guide.yMax + 8, guide.width, open ? 156 : 40);
         public static Rect Dialogue(float width, float height) => new Rect((width - Mathf.Min(1160, width - 48)) / 2, height - 332, Mathf.Min(1160, width - 48), 308);
         public static string Marker(QuestFrame quest)

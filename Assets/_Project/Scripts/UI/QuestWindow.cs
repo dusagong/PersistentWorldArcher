@@ -21,7 +21,8 @@ namespace PersistentWorld.UI
         private Font font;
         private QuestPortraitSettings portraits;
         private QuestFrame Frame => world != null ? world.Frame?.quest : null;
-        private bool Dialogue => Frame != null && (!string.IsNullOrEmpty(Frame.node) || Frame.craftOpen);
+        private bool OtherWindow => InventoryWindow.IsOpen || BlacksmithWindow.IsOpen;
+        private bool Dialogue => Frame != null && !string.IsNullOrEmpty(Frame.node) && !OtherWindow;
         public static bool BlocksGameplay => instance != null && instance.Frame != null && (instance.journal || instance.Dialogue);
         private static float Scale => Mathf.Max(.5f, Mathf.Min(Screen.width / 1280f, Screen.height / 720f));
         private static float Width => Screen.width / Scale;
@@ -29,7 +30,7 @@ namespace PersistentWorld.UI
         private bool TrackerOpen => trackerOpen ??= PlayerPrefs.GetInt(TrackerPreference, 1) == 1;
         private Rect Tracker => QuestUiLayout.Tracker(NetworkPartyHud.Instance != null ? NetworkPartyHud.Instance.ControlGuideBounds : new Rect(Width - 330, 12, 318, 40), TrackerOpen);
         public static bool PointerOnUI => instance != null && instance.Frame != null &&
-            (BlocksGameplay || instance.Tracker.Contains(new Vector2(Input.mousePosition.x / Scale, Height - Input.mousePosition.y / Scale)));
+            (BlocksGameplay || (!instance.OtherWindow && instance.Tracker.Contains(new Vector2(Input.mousePosition.x / Scale, Height - Input.mousePosition.y / Scale))));
         public void Bind(NetworkGameWorld value)
         {
             world = value; instance = this;
@@ -51,7 +52,9 @@ namespace PersistentWorld.UI
         {
             string folder = NetworkSandbox.Argument("-pwa-quest-capture");
             if (string.IsNullOrEmpty(folder) || Frame == null || Application.isBatchMode) return;
-            string stage = Frame.craftOpen ? (Frame.crafted ? "crafted" : "craft") : Frame.node;
+            string stage = BlacksmithWindow.IsOpen ? (Frame.crafted ? "crafted-main" : "craft-main") : Frame.node;
+            if (world.Local != null && world.Frame.bossDefeatRemaining > 0) stage = "boss-defeat-" + world.Local.area + "-" + Mathf.CeilToInt(world.Frame.bossDefeatRemaining);
+            else if (world.Local != null && GameAreas.IsBoss(world.Local.area) && world.Frame.bossResult != null) stage = "boss-victory-" + world.Local.area;
             if (string.IsNullOrEmpty(stage)) stage = "tracker-" + (Frame.quest >= 4 ? "finished" : !Frame.accepted ? "available" : QuestUiLayout.Marker(Frame) == "?" ? "ready" : "progress");
             if (string.IsNullOrEmpty(stage) || !captured.Add(stage)) return;
             System.IO.Directory.CreateDirectory(folder);
@@ -70,12 +73,16 @@ namespace PersistentWorld.UI
                     if (q.node == "NPC_ROOT" || previousNode == "") history.Clear();
                     history.Add(q.node); historyIndex = history.Count - 1;
                     openedAt = Time.unscaledTime; reveal = false; journal = false;
+                    GetComponent<BlacksmithWindow>()?.Close();
+                    GetComponent<InventoryWindow>()?.Close();
                     NetworkPartyHud.Instance?.DismissForQuest();
                 }
                 else history.Clear();
                 previousNode = q.node; sequence = q.sequence;
             }
             if (Input.GetKeyDown(KeyCode.Escape) && (Dialogue || journal)) { Close(); return; }
+            if (OtherWindow) { journal = false; return; }
+            if (Dialogue && Input.GetKeyDown(KeyCode.Space)) { AdvanceDialogue(); return; }
             if (Input.GetKeyDown(KeyCode.J) && !Dialogue && !InventoryWindow.IsOpen && !BlacksmithWindow.IsOpen)
             {
                 journal = !journal; selected = Mathf.Clamp(q.quest, 0, 3);
@@ -100,7 +107,7 @@ namespace PersistentWorld.UI
             small = new GUIStyle(body) { fontSize = 15 };
             button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 17, wordWrap = true };
             link = new GUIStyle(button) { fontStyle = FontStyle.Bold };
-            markerStyle = new GUIStyle(heading) { fontSize = 34, alignment = TextAnchor.MiddleCenter, wordWrap = false, normal = { textColor = Color.white } };
+            markerStyle = new GUIStyle(heading) { fontSize = 48, alignment = TextAnchor.MiddleCenter, wordWrap = false, normal = { textColor = Color.white } };
             nameStyle = new GUIStyle(heading) { fontSize = 21, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
         }
         private static void Fill(Rect rect, Color color) { var old = GUI.color; GUI.color = color; GUI.DrawTexture(rect, Texture2D.whiteTexture); GUI.color = old; }
@@ -144,8 +151,10 @@ namespace PersistentWorld.UI
         }
         private void OnGUI()
         {
-            if (Application.isBatchMode || Frame == null || world.Local == null) return;
+            if (Application.isBatchMode || Frame == null || world.Local == null || OtherWindow) return;
             EnsureStyles(); var old = GUI.matrix; GUI.matrix = Matrix4x4.Scale(Vector3.one * Scale);
+            if (Dialogue && (Event.current.type == EventType.KeyDown || Event.current.type == EventType.KeyUp) &&
+                (Event.current.keyCode == KeyCode.Space || Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter)) Event.current.Use();
             try
             {
                 if (!Dialogue && !journal)
@@ -155,8 +164,7 @@ namespace PersistentWorld.UI
                     DrawNpcMarker();
                 }
                 if (journal) DrawJournal();
-                if (Frame.craftOpen) DrawCraft();
-                else if (!string.IsNullOrEmpty(Frame.node)) DrawDialogue();
+                if (!string.IsNullOrEmpty(Frame.node)) DrawDialogue();
             }
             finally { GUI.matrix = old; }
         }
@@ -178,10 +186,12 @@ namespace PersistentWorld.UI
             if (symbol.Length == 0 || world.Local.area != (int)GameArea.Town || world.gameCamera == null) return;
             Vector3 point = world.gameCamera.WorldToScreenPoint(world.BlacksmithPosition + Vector2.up * 1.25f);
             if (point.z < 0) return;
-            var r = new Rect(point.x / Scale - 28, (Screen.height - point.y) / Scale - 44, 56, 44);
+            var r = new Rect(point.x / Scale - 36, (Screen.height - point.y) / Scale - 60, 72, 60);
             if (r.xMax < 0 || r.yMax < 0 || r.xMin > Width || r.yMin > Height) return;
             var old = GUI.color;
-            GUI.color = new Color(0, 0, 0, .8f); GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), symbol, markerStyle);
+            GUI.color = Color.black;
+            for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++)
+                if (x != 0 || y != 0) GUI.Label(new Rect(r.x + x, r.y + y, r.width, r.height), symbol, markerStyle);
             GUI.color = symbol == "..." ? new Color32(213, 217, 225, 255) : new Color32(255, 213, 73, 255);
             GUI.Label(r, symbol, markerStyle); GUI.color = old;
         }
@@ -208,17 +218,16 @@ namespace PersistentWorld.UI
             GUI.Label(new Rect(r.x + 330, r.y + 139, 485, 205), description, body);
             if (GUI.Button(new Rect(r.xMax - 150, r.yMax - 60, 125, 38), "닫기", button)) Close();
         }
-        private void DrawCraft()
+        private void AdvanceDialogue()
         {
-            var r = new Rect((Width - 680) / 2, (Height - 390) / 2, 680, 390); Paper(r);
-            GUI.Label(new Rect(r.x + 25, r.y + 20, 620, 40), "첫 장비 제작", heading);
-            GUI.Label(new Rect(r.x + 30, r.y + 94, 610, 110), Frame.equipmentName + " 1개\n" + Frame.materialName + " " + Frame.materials + "/5  ·  추가 비용 없음", body);
-            string notice = TutorialQuestCatalog.Get(Frame.notice)?.text ?? Frame.notice;
-            GUI.Label(new Rect(r.x + 30, r.y + 220, 610, 80), Expand(notice), body);
-            GUI.enabled = !Frame.crafted && Frame.materials >= 5;
-            if (GUI.Button(new Rect(r.x + 360, r.yMax - 65, 130, 40), "제작", link)) Send(6);
-            GUI.enabled = true;
-            if (GUI.Button(new Rect(r.x + 510, r.yMax - 65, 130, 40), "닫기", button)) Send(7);
+            if (Frame == null || Frame.node == "NPC_ROOT" || OtherWindow) return;
+            if (historyIndex < history.Count - 1) { historyIndex++; reveal = true; return; }
+            var node = TutorialQuestCatalog.Get(Frame.node);
+            if (!QuestUiLayout.KeyboardAdvanceAllowed(node)) return;
+            string text = Expand(node.text);
+            float speed = portraits != null ? portraits.charactersPerSecond : 38;
+            if (!reveal && (Time.unscaledTime - openedAt) * speed < text.Length) { reveal = true; return; }
+            Send(0);
         }
         private void DrawDialogue()
         {
@@ -262,8 +271,7 @@ namespace PersistentWorld.UI
                     if (GUI.Button(new Rect(left + textWidth - node.choices.Length * width - (node.choices.Length - 1) * 12 + i * (width + 12), r.yMax - 60, width, 46), Expand(node.choices[i].text), link))
                     { if (count < text.Length) reveal = true; else Send(i); }
             }
-            else if (GUI.Button(new Rect(left + textWidth - 128, r.yMax - 55, 128, 38), node.next == "END" ? "확인" : "다음", link))
-            { if (count < text.Length) reveal = true; else Send(0); }
+            else if (GUI.Button(new Rect(left + textWidth - 158, r.yMax - 55, 158, 38), node.next == "END" ? "확인 [Space]" : "다음 [Space]", link)) AdvanceDialogue();
         }
     }
 }

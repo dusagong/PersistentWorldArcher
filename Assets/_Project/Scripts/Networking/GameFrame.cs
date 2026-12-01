@@ -41,6 +41,7 @@ namespace PersistentWorld.Networking
         public ulong inviter = ulong.MaxValue; public string inviterName, message; public float inviteRemaining;
         public int bossParty; public int bossHp, bossMax;
         public bool bossPhaseTwo;
+        public float bossDefeatRemaining;
         public string bossNotice;
         public int validationStage;
         public string inventory;

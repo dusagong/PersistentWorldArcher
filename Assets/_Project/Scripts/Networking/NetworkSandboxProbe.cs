@@ -33,6 +33,12 @@ namespace PersistentWorld.Networking
                 if (world?.Local != null)
                 {
                     if (world.Local.character != expected) { Fail("restored account class"); return; }
+                    if (NetworkSandbox.HasArgument("-pwa-expect-starter-potions") && (world.ClientInventory == null ||
+                        world.ClientInventory.Inventory.GetCount(PersistentWorld.World.MonsterDropTable.HealthPotion) != 10 ||
+                        world.ClientInventory.Inventory.GetCount(PersistentWorld.World.MonsterDropTable.ManaPotion) != 10 ||
+                        world.Frame.potionSlots[0] != PersistentWorld.World.MonsterDropTable.HealthPotion ||
+                        world.Frame.potionSlots[1] != PersistentWorld.World.MonsterDropTable.ManaPotion))
+                    { Fail("starter potion quantities or slots"); return; }
                     if (accountReadyAt < 0) accountReadyAt = Time.realtimeSinceStartup;
                     if (Time.realtimeSinceStartup - accountReadyAt > 2) sandbox.Logout();
                 }

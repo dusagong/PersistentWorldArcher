@@ -69,6 +69,8 @@ Unity Hub에 현재 버전의 **Linux Dedicated Server Build Support**가 필요
 ```
 
 Unity 빌드가 이미 최신이면 `-SkipBuild`를 지정한다. 실제 배포 성공 여부는 Railway에서 확인한다.
+
+배포 설정은 `Deploy/Railway/.railway/railway.ts`에서 관리한다. 최초 1회 프로젝트 루트에서 `npm ci --ignore-scripts`로 공식 Railway SDK를 설치한다. Unity 편집이나 게임 실행에는 Node.js가 필요 없다. `Publish.ps1`은 설정 적용 후 명시된 운영 서비스에 업로드하며, 변수는 unmanaged로 유지하고 기존 `/data` 볼륨을 연결한다. 다른 서비스나 볼륨을 삭제하는 옵션은 사용하지 않는다. [공식 IaC 안내](https://docs.railway.com/infrastructure-as-code).
 배포 대상은 **Builds/Railway**만이다. Unity 소스/개인 파일을 업로드하지 않는다.
 GitHub에 소스만 푸시하는 것으로 자동 Unity 빌드가 되지 않는다. GitHub Actions 자동화는 후속 작업이다.
 
@@ -76,7 +78,7 @@ GitHub에 소스만 푸시하는 것으로 자동 Unity 빌드가 되지 않는�
 
 Unity 메뉴 `Tools > Persistent World > Multiplayer > Build Cooperative Windows Client`로 빌드한다.
 `Builds/CooperativeWindows/PwaCoop.exe` 실행 → 서버 주소 `wss://생성된도메인` → 참가 코드 → 접속.
-퀘스트 반영 빌드는 서버와 클라이언트 모두 **프로토콜 9**다. 이전 버전과 함께 접속할 수 없으므로 서버 업데이트 시 팀원에게 새 Windows 폴더 전체를 배포한다. 마을 대장장이에게 F로 말을 걸어 퀘스트를 시작하며 J로 퀘스트 목록을 연다.
+현재 빌드는 서버와 클라이언트 모두 **프로토콜 10**이다. 이전 버전과 함께 접속할 수 없으므로 서버 업데이트 시 팀원에게 새 Windows 폴더 전체를 배포한다. 마을 대장장이에게 F로 말을 걸어 퀘스트를 시작하며 J로 퀘스트 목록을 연다.
 
 새 플레이어는 닉네임과 팀 참가 코드를 입력하고 직업을 선택한다. ESC 메뉴의 플레이어 코드 복사로 복구 코드를 보관한다.
 다른 PC에서는 동일한 서버의 플레이어 코드로 로그인한다. 팀 참가 코드와 개인 플레이어 코드는 별개다.
@@ -99,6 +101,6 @@ Windows 두 프로세스 접속 통과는 실제 두 PC/인터넷/지연 환경 
 
 캐릭터별 저장은 Railway 볼륨의 `/data/characters-v1`에 기록된다. 재배포할 때 기존 볼륨을 연결한다.
 
-설정 파일은 배포 시의 값일 뿐 대시보드 설정을 수정하지 않는다. 배포 목록의 실제 `serviceManifest`에서 싱가포르 단일 복제본, 절전 해제, `/health`, 재시작 정책과 `/data` 마운트를 확인한다. 새 서비스의 기본 리전은 운영 서비스와 다를 수 있다. [Railway 설정 문서](https://docs.railway.com/config-as-code/reference), [리전 문서](https://docs.railway.com/deployments/regions).
+IaC는 Docker 빌드, 싱가포르 단일 복제본, 절전 해제, `/health`, 실패 시 재시작과 `/data` 마운트를 유지한다. 변경 전 `railway config plan`으로 확인하고, 저장 볼륨 삭제가 있는 계획은 적용하지 않는다. `Resolve-RailwayCli.ps1`은 Windows에서 SDK가 `.cmd` 대신 실제 CLI 실행 파일을 찾도록 돕는다.
 
 협동 서버는 시각 상태 전송에 Renderer 메타데이터를 사용하므로 추가 Dedicated Server Optimizations를 끄고 빌드한다. 클라이언트 화면을 서버에서 렌더링하지 않는다.

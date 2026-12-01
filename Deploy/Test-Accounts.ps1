@@ -12,7 +12,7 @@ function ClientCase([string]$name, [string]$mode, [string]$key, [int]$selected, 
     $flags = @('-batchmode','-nographics','-logFile',('"' + $log + '"'),'-pwa-connect','ws://127.0.0.1:17977',
         '-pwa-code',$env:PWA_JOIN_CODE,'-pwa-character-key',$key,'-pwa-name','AccountCheck','-pwa-account-mode',$mode,'-pwa-class',$selected)
     if ($Reject) { $flags += @('-pwa-probe','-pwa-expect-reject') }
-    else { $flags += @('-pwa-account-probe','-pwa-expect-class',$expected) }
+    else { $flags += @('-pwa-account-probe','-pwa-expect-class',$expected,'-pwa-expect-starter-potions') }
     $child = Start-Process -FilePath $binary -ArgumentList $flags -WindowStyle Hidden -PassThru
     $children.Add($child)
     if (-not $child.WaitForExit(30000) -or $child.ExitCode -ne 0) { throw ($name + ' failed. See ' + $log) }
@@ -36,6 +36,16 @@ try {
     $saved = @(Get-ChildItem -LiteralPath (Join-Path $env:PWA_DATA_DIR 'characters-v1') -Filter '*.json')
     if ($saved.Count -ne 1 -or (Get-Content -LiteralPath $saved[0].FullName -Raw | ConvertFrom-Json).skills.selected -ne 1) { throw 'Persistent class was not saved.' }
     ClientCase 'RestoreWarrior' 'restore' $persistentKey 2 1
+    $legacy = Get-Content -LiteralPath $saved[0].FullName -Raw | ConvertFrom-Json
+    $legacy.PSObject.Properties.Remove('starterSuppliesGiven')
+    $legacyInventory = $legacy.inventories[1] | ConvertFrom-Json
+    $potionIds = @($legacy.potionSlots[0], $legacy.potionSlots[1])
+    $legacyInventory.inventory = @($legacyInventory.inventory | Where-Object { $_.id -notin $potionIds })
+    $legacy.inventories[1] = $legacyInventory | ConvertTo-Json -Depth 12 -Compress
+    $legacy.potionSlots = @($null, $null)
+    $legacy | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $saved[0].FullName -Encoding utf8
+    ClientCase 'LegacyMissingStarterSupplies' 'restore' $persistentKey 2 1
+    ClientCase 'LegacyDoesNotDuplicateSupplies' 'restore' $persistentKey 2 1
     ClientCase 'CreateDemoHealer' 'demo' $demoKey 2 2
     ClientCase 'DemoCannotRestoreAfterLogout' 'restore' $demoKey 0 0 -Reject
     ClientCase 'DemoStartsFreshAfterLogout' 'demo' $demoKey 0 0

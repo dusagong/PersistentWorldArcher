@@ -1,0 +1,8 @@
+{
+  "name": "persistent-world-archer-infrastructure",
+  "private": true,
+  "description": "Railway infrastructure authoring SDK; Unity gameplay does not use Node.js.",
+  "devDependencies": {
+    "railway": "^3.20.1"
+  }
+}

@@ -66,6 +66,9 @@ namespace PersistentWorld.Editor
                     Check(TutorialQuestCatalog.Get(node.next) != null, "next target " + node.id);
             }
             PartyValidation.Run();
+            Check(QuestUiLayout.KeyboardAdvanceAllowed(TutorialQuestCatalog.Get("Q01_001")), "space advances plain dialogue");
+            Check(!QuestUiLayout.KeyboardAdvanceAllowed(TutorialQuestCatalog.Get("Q01_002")), "space cannot accept or decline a quest");
+            Check(!QuestUiLayout.KeyboardAdvanceAllowed(null), "space cannot choose root NPC actions");
             Check(QuestUiLayout.Marker(new QuestFrame()) == "!", "available NPC marker");
             Check(QuestUiLayout.Marker(new QuestFrame { accepted = true }) == "...", "unfinished NPC marker");
             Check(QuestUiLayout.Marker(new QuestFrame { accepted = true, step = 3 }) == "?", "ready NPC marker");

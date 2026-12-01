@@ -28,6 +28,9 @@ namespace PersistentWorld.Networking
             }
             void Npc()
             { Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) + Vector2.left); Interact(id); }
+            var starting = characters[id].For(actor.Loadout.Class).Inventory;
+            if (!Check(starting.GetCount(MonsterDropTable.HealthPotion) == 10 && starting.GetCount(MonsterDropTable.ManaPotion) == 10 &&
+                characters[id].PotionSlots[0] == MonsterDropTable.HealthPotion && characters[id].PotionSlots[1] == MonsterDropTable.ManaPotion, "ten starter potions in each slot")) yield break;
             Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) + Vector2.left);
             yield return new WaitForSeconds(1);
             Npc(); yield return new WaitForSeconds(2);
@@ -69,7 +72,9 @@ namespace PersistentWorld.Networking
             if (!Check(Quest(id).quest == 3 && QuestMaterials(id) >= 5, "third report preserves materials")) yield break;
             Npc(); NextUntilClosed(); yield return new WaitForSeconds(2);
             int before = inventory.GetCount(QuestEquipment), materials = QuestMaterials(id);
-            Send(6); Send(6);
+            Send(6);
+            if (!Check(!Quest(id).crafted && inventory.GetCount(QuestEquipment) == before, "removed tutorial craft endpoint cannot grant gear")) yield break;
+            ItemAction(id, ItemCommand.Craft, QuestEquipment, 0); ItemAction(id, ItemCommand.Craft, QuestEquipment, 0);
             if (!Check(Quest(id).crafted && inventory.GetCount(QuestEquipment) == before + 1 && QuestMaterials(id) == materials - 5, "craft once and consume exactly five")) yield break;
             yield return new WaitForSeconds(2); Send(7); yield return new WaitForSeconds(2); NextUntilClosed();
             if (!Check(Quest(id).quest == 4 && !actor.MenuOpen, "all four quests finish and unlock controls")) yield break;
@@ -81,6 +86,46 @@ namespace PersistentWorld.Networking
             }
             var restored = JsonUtility.FromJson<TutorialQuestState>(JsonUtility.ToJson(Quest(id)));
             if (!Check(restored.quest == 4 && !restored.accepted, "save round trip")) yield break;
+            foreach (var route in new[] { (GameArea.Town, GameArea.Field), (GameArea.Field, GameArea.Town), (GameArea.Field, GameArea.Field2), (GameArea.Field2, GameArea.Field) })
+            {
+                var gate = maps[(int)route.Item1].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == route.Item2.ToString());
+                Teleport(id, route.Item1, (Vector2)gate.transform.position - Origin(route.Item1));
+                Vector2 expected = GateArrival(route.Item1, route.Item2); UsePortal(id, gate);
+                if (!Check(Parties.Members[id].Area == route.Item2 && Vector2.Distance(actor.transform.position, expected) < .1f, "paired gate arrival " + route)) yield break;
+            }
+            Parties.Create(id, out _);
+            foreach (var room in GameAreas.BossRooms)
+            {
+                GameArea field = room == GameArea.WolfArena ? GameArea.Field2 : GameArea.Field;
+                var entrance = maps[(int)field].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == room.ToString());
+                Teleport(id, field, (Vector2)entrance.transform.position - Origin(field)); UsePortal(id, entrance);
+                (room == GameArea.WolfArena ? wolf : boss).SetSimulation(false);
+                yield return new WaitForSeconds(Mathf.Max(0, actor.Health.InvulnerableUntil - Time.time) + .05f);
+                actor.Health.Invulnerable = false; actor.Health.TryDamage(100000, Faction.Enemy);
+                yield return new WaitForSeconds(.5f);
+                if (!Check(Parties.Members[id].Area == room && DefeatRemaining(room) > 4, "wipe countdown starts " + room)) yield break;
+                yield return new WaitForSeconds(3.7f);
+                if (!Check(Parties.Members[id].Area == room && actor.Health.IsDead, "wipe does not return early " + room)) yield break;
+                yield return new WaitForSeconds(1.2f);
+                if (!Check(Parties.Members[id].Area == GameArea.Town && !actor.Health.IsDead, "wipe returns after five seconds " + room)) yield break;
+                Teleport(id, field, (Vector2)entrance.transform.position - Origin(field)); UsePortal(id, entrance);
+                var enemyBoss = room == GameArea.WolfArena ? wolf : boss; enemyBoss.SetSimulation(false);
+                var health = enemyBoss.GetComponent<Health>(); health.Invulnerable = false;
+                health.TryDamage(1000000, Faction.Player, actor.gameObject);
+                if (!Check(victoryPortals.TryGetValue(room, out var victory) && victory != null && Vector2.Distance(victory.transform.position, Origin(room)) < 2, "central victory portal " + room)) yield break;
+                yield return new WaitForSeconds(1.3f);
+                var visuals = victory.GetComponentsInChildren<SpriteRenderer>();
+                var snapshot = Capture(room, FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None), FindObjectsByType<LineRenderer>(FindObjectsSortMode.None));
+                if (!Check(visuals.Any(r => snapshot.sprites.Any(s => s.id == r.GetInstanceID())), "victory portal sent in visual snapshots " + room)) yield break;
+                Vector2 fountain = FountainArrival();
+                Teleport(id, room, (Vector2)victory.transform.position - Origin(room)); UsePortal(id, victory);
+                if (!Check(Parties.Members[id].Area == GameArea.Town && Vector2.Distance(actor.transform.position, fountain) < 1, "victory returns to fountain " + room)) yield break;
+                Teleport(id, field, (Vector2)entrance.transform.position - Origin(field)); UsePortal(id, entrance);
+                var fresh = room == GameArea.WolfArena ? wolf : boss;
+                if (!Check(!fresh.GetComponent<Health>().IsDead && !victoryPortals.ContainsKey(room), "immediate re-entry resets boss and exit " + room)) yield break;
+                ReturnToTown(id);
+                yield return new WaitForSeconds(.2f);
+            }
             Debug.Log("PWA_QUEST_RUNTIME_OK");
             yield return new WaitForSeconds(2); Application.Quit(0);
         }

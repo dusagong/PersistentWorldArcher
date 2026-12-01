@@ -113,11 +113,13 @@ namespace PersistentWorld.UI
 
         public void Close()
         {
+            bool notifyQuest = visible && network != null;
             if (visible) { ItemWindows.ConsumeClose(); UiSound.Close(); }
             visible = false;
             if (screen != null) screen.style.display = DisplayStyle.None;
             actor = null;
             smith = null;
+            if (notifyQuest) NetworkSandboxPlayer.LocalPlayer?.CommandRpc((byte)PartyCommand.QuestAction, 0, 7, network.Frame?.quest?.sequence ?? 0);
         }
 
         private void MarkDirty() => dirty = true;
@@ -207,7 +209,7 @@ namespace PersistentWorld.UI
                 row.Add(description);
                 var craft = new Button(() => { if (weapon) UpgradeWeapon(); else Craft(item.Id); })
                 { name = "make-" + item.Id, text = weapon ? "강화" : owned ? "보유" : "제작" };
-                bool canMake = weapon ? profile.CanUpgradeWeapon(out string reason) : EquipmentCrafting.CanCraft(inventory, item.Id, out reason);
+                bool canMake = weapon ? profile.CanUpgradeWeapon(out string reason) : EquipmentCrafting.CanCraft(inventory, item.Id, out reason, network != null && network.IsTutorialCraft(item.Id));
                 craft.SetEnabled(canMake);
                 craft.tooltip = canMake ? (weapon ? "100% 성공 · 추가 공격력 +1" : "방어구 제작") : reason;
                 RpgUiSurface.AddTo(craft, RpgUiSurface.Finish.Button);
