@@ -11,10 +11,6 @@ namespace PersistentWorld.Networking
         private float receivedAt, nextSendAt;
         private int pending;
         public static NetworkSandboxPlayer LocalPlayer;
-        // 지금 누르고 있는 이동 키 방향 (내 캐릭터를 화면에서 앞당겨 그릴 때 쓴다)
-        public static Vector2 LocalMoveInput { get; private set; }
-        private Vector2 lastSentMove;
-        private float lastSentAt;
         private const float Speed = 4;
         public override void OnNetworkSpawn()
         {
@@ -67,9 +63,7 @@ namespace PersistentWorld.Networking
             Vector2 value = blocked ? Vector2.zero : new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (blocked) { pendingMovement = Vector2.zero; pending &= 64 | 128 | 256; }
             else if (value != Vector2.zero) pendingMovement = value;
-            LocalMoveInput = value;
-            bool turned = value != lastSentMove && Time.unscaledTime - lastSentAt >= .016f;
-            if (Time.unscaledTime < nextSendAt && !turned) return;
+            if (Time.unscaledTime < nextSendAt) return;
             if (value == Vector2.zero) value = pendingMovement;
             pendingMovement = Vector2.zero;
             if (!pointerBlocked && Input.GetMouseButton(1)) pending |= 1;
@@ -80,7 +74,6 @@ namespace PersistentWorld.Networking
                 probe.SoakInput(out var soakMove, out var soakAim, out var soakTarget, out int soakButtons))
             { value = soakMove; aim = soakAim; target = soakTarget; pending = soakButtons; }
             SubmitInputRpc(value, aim, target, pending); pending = 0;
-            lastSentMove = value; lastSentAt = Time.unscaledTime;
             nextSendAt = Time.unscaledTime + .05f;
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]

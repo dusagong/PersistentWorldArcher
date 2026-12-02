@@ -28,13 +28,8 @@ namespace PersistentWorld.Networking
         private double serverTime, receivedAt;
         private double clockOffset;
         private bool clockReady;
-        // 그림을 그리는 기준 서버 시각: 실제보다 조금 늦게 그려 두 화면 정보 사이를 부드럽게 잇는다.
-        // 화면 정보는 0.1초마다 오므로 늦추는 시간이 딱 0.1초면 여유가 없어, 조금만 늦게 와도 이을 화면이 없어 멈칫한다(측정: 매초 1~2번).
-        // 그래서 도착이 들쭉날쭉한 만큼(최근 가장 늦게 온 정도) 여유를 더 둔다: 보통 0.11~0.2초. 늘릴 땐 빠르게, 줄일 땐 천천히.
-        // 그래도 늦으면 멈추지 않고 진행하던 방향으로 아주 잠깐(최대 0.06초) 이어 그린다.
-        private const double MinDelay = .11, MaxDelay = .2, MaxExtrapolate = .06;
-        private double interpDelay = .12, latePeak, previousArrival = -1, previousServerTime = -1;
-        public double RenderTime => System.Math.Min(serverTime + MaxExtrapolate, Time.unscaledTimeAsDouble + clockOffset - interpDelay);
+        // 그림을 그리는 기준 서버 시각 (실제보다 0.1초 늦게 그려 두 화면 정보 사이를 부드럽게 잇는다)
+        public double RenderTime => System.Math.Min(serverTime, Time.unscaledTimeAsDouble + clockOffset - .10);
         public NetworkGameView(NetworkGameAssets registry, Transform parent)
         {
             assets = registry; root = parent;
@@ -45,13 +40,6 @@ namespace PersistentWorld.Networking
         public void Apply(GameFrame frame)
         {
             serverTime = frame.time; receivedAt = Time.unscaledTimeAsDouble;
-            // 예정보다 얼마나 늦게 왔는지 (서버가 보낸 간격 대비 도착 간격). 서버가 멈췄던 큰 공백(0.3초+)은 빼고 본다
-            if (previousArrival >= 0)
-            {
-                double late = (receivedAt - previousArrival) - (serverTime - previousServerTime);
-                if (late > latePeak && late < .3) latePeak = late;
-            }
-            previousArrival = receivedAt; previousServerTime = serverTime;
             double offset = serverTime - receivedAt;
             clockOffset = clockReady ? clockOffset + (offset - clockOffset) * .04 : offset;
             clockReady = true;
@@ -82,9 +70,6 @@ namespace PersistentWorld.Networking
                     };
                     if (data.texture >= 0 && assets.TryGet(data.texture, out Texture2D texture) && data.rect.width > 0 && data.rect.height > 0)
                         sprite = Sprite.Create(texture, data.rect, data.pivot, Mathf.Max(1, data.ppu), 0, SpriteMeshType.FullRect);
-                    // 그림을 못 찾아 네모로 대신 그리는 경우 한 번씩 기록 (온라인에서 네모가 보일 때 원인 찾기용)
-                    if (sprite == square && data.texture != -8)
-                        Debug.LogWarning($"PWA_UNKNOWN_SPRITE texture={data.texture} known={(data.texture >= 0 && assets.TryGet(data.texture, out Texture2D _))} rect={data.rect} ppu={data.ppu} pos={data.position} scale={data.scale} color={data.color} order={data.order}");
                     sprites[key] = sprite;
                 }
                 bool frozen = reactions.TryGetValue(data.id, out var hit) && Time.unscaledTime - hit.at < PersistentWorld.World.HitReaction.FreezeTime;
@@ -142,11 +127,6 @@ namespace PersistentWorld.Networking
         }
         public void Animate(float blend)
         {
-            // 여유 시간 조정: 최근 가장 늦게 온 정도는 1초에 20ms씩 잊는다
-            float dt = Time.unscaledDeltaTime;
-            latePeak = System.Math.Max(0, latePeak - dt * .02);
-            double wanted = System.Math.Max(MinDelay, System.Math.Min(MaxDelay, .10 + latePeak + .015));
-            interpDelay = wanted > interpDelay ? System.Math.Min(wanted, interpDelay + dt * .1) : System.Math.Max(wanted, interpDelay - dt * .02);
             double renderTime = RenderTime;
             foreach (var pair in actors)
             {
@@ -303,15 +283,6 @@ namespace PersistentWorld.Networking
                     angle = Mathf.LerpAngle(first.frame.angle, next.frame.angle, t); return;
                 }
                 first = next; position = next.frame.position; angle = next.frame.angle;
-            }
-            // 가장 최신 화면보다 뒤를 그려야 하면(화면이 늦게 옴) 진행하던 방향으로 아주 잠깐 이어 그린다 (순간이동처럼 크게 움직인 건 제외)
-            if (samples.Count >= 2 && time > first.time)
-            {
-                var before = samples[samples.Count - 2];
-                double gap = first.time - before.time;
-                Vector3 moved = first.frame.position - before.frame.position;
-                if (gap > .001 && moved.sqrMagnitude < 1f)
-                    position = first.frame.position + moved * (float)(System.Math.Min(time - first.time, MaxExtrapolate) / gap);
             }
         }
         // 화면에 그려진 그림 (나무 뒤 실루엣처럼 화면 연출이 읽기만 한다)
