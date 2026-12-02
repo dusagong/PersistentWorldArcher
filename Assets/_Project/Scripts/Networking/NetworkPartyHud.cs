@@ -40,13 +40,14 @@ namespace PersistentWorld.Networking
         public bool BlocksWorldMarkers => menu || context || result != null;
         public bool CoversWorldMarker(Rect rect) => BlocksWorldMarkers || PartyRect.Overlaps(rect) || GuideRect.Overlaps(rect) ||
             rect.yMax >= CombatTop || (world.Frame != null && world.Frame.inviteRemaining > 0 && InviteRect.Overlaps(rect));
-        public bool BlocksKeyboard => menu || context;
+        // An invitation context menu must never immobilize the player.
+        public bool BlocksKeyboard => menu;
         public bool BlocksPointer
         {
             get
             {
                 Vector2 point = Pointer;
-                return BlocksKeyboard || result != null || PartyRect.Contains(point) || GuideRect.Contains(point) ||
+                return context || BlocksKeyboard || result != null || PartyRect.Contains(point) || GuideRect.Contains(point) ||
                     (world.Local?.area == (int)GameArea.Tutorial && practicePanelRect.Contains(point)) ||
                     (world.Frame != null && world.Frame.inviteRemaining > 0 && InviteRect.Contains(point));
             }
@@ -54,10 +55,19 @@ namespace PersistentWorld.Networking
         private void Awake() { Instance = this; world = GetComponent<NetworkGameWorld>(); }
         private void OnDestroy() { ReleaseMenuStyle(); if (Instance == this) Instance = null; }
         private void Send(PartyCommand command, ulong id = 0, int first = 0, int second = 0) => NetworkSandboxPlayer.LocalPlayer?.CommandRpc((byte)command, id, first, second);
+        private bool DismissContextForInput(Vector2 movement, bool keyboardPressed, bool escape)
+        {
+            if (!context || (movement == Vector2.zero && !keyboardPressed && !escape)) return false;
+            context = partyContext = false;
+            // Escape dismisses only this menu. Gameplay keys continue through the normal input path this frame.
+            return escape;
+        }
         private void Update()
         {
             PlayerFrame me = world.Local;
             if (me == null) { menu = context = false; return; }
+            bool keyboardPressed = Input.anyKeyDown && !Input.GetMouseButtonDown(0) && !Input.GetMouseButtonDown(1) && !Input.GetMouseButtonDown(2);
+            if (DismissContextForInput(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), keyboardPressed, Input.GetKeyDown(KeyCode.Escape))) return;
             if (ItemWindows.BlocksGameplay) return;
             BossResultFrame incoming = world.Frame?.bossResult;
             if (incoming != null && incoming.sequence > 0 && incoming.sequence != shownResult)
@@ -100,6 +110,7 @@ namespace PersistentWorld.Networking
                     if (distance < best) { selected = player; best = distance; }
                 }
                 if (selected != null) { target = selected.id; context = true; partyContext = false; contextAt = point; }
+                else context = partyContext = false;
             }
             if (Input.GetMouseButtonDown(0) && context && !ContextRect.Contains(point)) context = false;
         }

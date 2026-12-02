@@ -186,7 +186,8 @@ namespace PersistentWorld.Networking
             var exitGate = maps[(int)GameArea.CaveFloor1].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CaveExit");
             Teleport(id, GameArea.CaveFloor1, (Vector2)exitGate.transform.position - Origin(GameArea.CaveFloor1)); UsePortal(id, exitGate);
             yield return new WaitForSeconds(.2f);
-            if (!Check(Parties.Members[id].Area == GameArea.Town && !CaveFloor.Active && !CaveSecondFloor.Active && Parties.RoomParty(GameArea.CaveFloor1) == 0, "cave exit returns town and releases both floors")) yield break;
+            if (!Check(Parties.Members[id].Area == GameArea.Field2 && Vector2.Distance(actor.transform.position, GateArrival(GameArea.CaveFloor1, GameArea.Field2)) < .1f &&
+                !CaveFloor.Active && !CaveSecondFloor.Active && Parties.RoomParty(GameArea.CaveFloor1) == 0, "cave exit returns entrance and releases both floors")) yield break;
             Debug.Log("PWA_QUEST_RUNTIME_OK");
             yield return new WaitForSeconds(2); Application.Quit(0);
         }

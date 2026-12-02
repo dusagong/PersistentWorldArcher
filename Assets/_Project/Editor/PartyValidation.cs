@@ -11,6 +11,7 @@ namespace PersistentWorld.Editor
         public static void Run()
         {
             checks = 0;
+            ValidateContextInput();
             PartyState state = new PartyState();
             for (ulong i = 1; i <= 7; i++) state.Add(i, "Player " + i);
             Check(!state.Invite(1, 1, 0, out _), "self invitation");
@@ -56,6 +57,33 @@ namespace PersistentWorld.Editor
             string json = JsonUtility.ToJson(new GameFrame { message = "파티 검증", players = Array.Empty<PlayerFrame>(), sprites = Array.Empty<SpriteFrame>(), lines = Array.Empty<LineFrame>() });
             Check(NetworkGameWorld.Decompress(NetworkGameWorld.Compress(json)) == json, "snapshot compression round trip");
             Debug.Log("PARTY_MODEL_VALIDATION_OK checks=" + checks);
+        }
+        private static void ValidateContextInput()
+        {
+            var owner = new GameObject("Party context input validation");
+            var hud = owner.AddComponent<NetworkPartyHud>();
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var context = typeof(NetworkPartyHud).GetField("context", flags);
+            var partyContext = typeof(NetworkPartyHud).GetField("partyContext", flags);
+            var menu = typeof(NetworkPartyHud).GetField("menu", flags);
+            var dismiss = typeof(NetworkPartyHud).GetMethod("DismissContextForInput", flags);
+            bool Input(Vector2 move, bool key, bool escape) => (bool)dismiss.Invoke(hud, new object[] { move, key, escape });
+            try
+            {
+                context.SetValue(hud, true);
+                Check(!hud.BlocksKeyboard && hud.BlocksPointer, "invite context preserves keyboard but shields mouse attacks");
+                Check(!Input(Vector2.zero, false, false) && (bool)context.GetValue(hud), "mouse interaction alone keeps invite menu clickable");
+                Check(!Input(Vector2.right, false, false) && !(bool)context.GetValue(hud) && !hud.BlocksKeyboard, "held movement dismisses without consuming same-frame movement");
+                context.SetValue(hud, true); partyContext.SetValue(hud, true);
+                Check(!Input(Vector2.zero, true, false) && !(bool)context.GetValue(hud) && !(bool)partyContext.GetValue(hud), "skill key dismisses both invite and leave contexts without consuming action");
+                context.SetValue(hud, true);
+                Check(Input(Vector2.zero, true, true) && !(bool)context.GetValue(hud) && !hud.MenuOpen, "escape closes context without opening main menu");
+                menu.SetValue(hud, true); context.SetValue(hud, true);
+                Check(!Input(Vector2.up, false, false) && hud.BlocksKeyboard, "real main menu retains keyboard lock");
+                menu.SetValue(hud, false);
+                Check(!Input(Vector2.zero, true, true), "escape outside context retains normal menu path");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(owner); }
         }
     }
 }
