@@ -15,6 +15,8 @@ namespace PersistentWorld.Networking
         private readonly HashSet<int> visible = new HashSet<int>();
         private readonly List<int> retired = new List<int>();
         private readonly Dictionary<int, LineRenderer> lines = new Dictionary<int, LineRenderer>();
+        private readonly Dictionary<int, List<(double time, LineFrame frame)>> lineHistory = new Dictionary<int, List<(double, LineFrame)>>();
+        private Vector3[] linePoints = new Vector3[0];
         private readonly Material material;
         private readonly Dictionary<int, List<(double time, SpriteFrame frame)>> history = new Dictionary<int, List<(double, SpriteFrame)>>();
         private readonly Dictionary<int, float> flashes = new Dictionary<int, float>();
@@ -110,6 +112,9 @@ namespace PersistentWorld.Networking
                 line.positionCount = data.points.Length; line.SetPositions(data.points); line.loop = data.loop;
                 line.startWidth = line.endWidth = data.width; line.startColor = line.endColor = data.color;
                 line.sortingLayerID = data.layer; line.sortingOrder = data.order; line.enabled = true;
+                if (!lineHistory.TryGetValue(data.id, out var lineSamples)) lineHistory[data.id] = lineSamples = new List<(double, LineFrame)>(4);
+                lineSamples.Add((frame.time, data));
+                if (lineSamples.Count > 4) lineSamples.RemoveAt(0);
             }
             foreach (var pair in lines) if (!visible.Contains(pair.Key)) pair.Value.enabled = false;
             // Remove retired objects instead of retaining an unbounded history of projectiles/effects.
@@ -118,7 +123,7 @@ namespace PersistentWorld.Networking
             foreach (int id in retired) { Object.Destroy(actors[id].gameObject); actors.Remove(id); targets.Remove(id); history.Remove(id); flashes.Remove(id); born.Remove(id); characterPoses.Remove(id); reactions.Remove(id); }
             retired.Clear();
             foreach (var pair in lines) if (!pair.Value.enabled) retired.Add(pair.Key);
-            foreach (int id in retired) { Object.Destroy(lines[id].gameObject); lines.Remove(id); }
+            foreach (int id in retired) { Object.Destroy(lines[id].gameObject); lines.Remove(id); lineHistory.Remove(id); }
         }
         public void Animate(float blend)
         {
@@ -128,6 +133,9 @@ namespace PersistentWorld.Networking
                 SpriteFrame target = targets[pair.Key];
                 Transform body = pair.Value.transform;
                 Sample(pair.Key, renderTime, out Vector3 position, out float angle);
+                SampleLook(pair.Key, renderTime, out Vector3 scale, out Color color, out Vector2 size);
+                body.localScale = scale;
+                if (pair.Value.drawMode != SpriteDrawMode.Simple) pair.Value.size = size;
                 if (target.swordSwing)
                 {
                     float phase = Mathf.Clamp01((Time.unscaledTime - born[pair.Key]) / PersistentWorld.Combat.SwordSwingEffect.Duration);
@@ -138,12 +146,12 @@ namespace PersistentWorld.Networking
                 {
                     float age = Time.unscaledTime - hit.at;
                     position += (Vector3)PersistentWorld.World.HitReaction.Offset(age, hit.away, hit.distance);
-                    body.localScale = Vector3.Scale(target.scale, PersistentWorld.World.HitReaction.Squash(age));
+                    body.localScale = Vector3.Scale(scale, PersistentWorld.World.HitReaction.Squash(age));
                     if (age >= PersistentWorld.World.HitReaction.Duration) finished.Add(pair.Key);
                 }
                 body.SetPositionAndRotation(position, Quaternion.Euler(0, 0, angle));
                 pair.Value.color = flashes.TryGetValue(pair.Key, out float until) && Time.unscaledTime < until
-                    ? Color.Lerp(target.color, Color.red, .5f) : target.color;
+                    ? Color.Lerp(color, Color.red, .5f) : color;
                 if (characterPoses.TryGetValue(pair.Key, out NetworkCharacterPose pose))
                 {
                     Sprite directional = pose.Sprite(Time.unscaledTime);
@@ -152,6 +160,7 @@ namespace PersistentWorld.Networking
             }
             foreach (int id in finished) reactions.Remove(id);
             finished.Clear();
+            foreach (var pair in lines) if (pair.Value.enabled) AnimateLine(pair.Key, pair.Value, renderTime);
             // Shadows use the exact rendered actor position, so interpolation cannot make them lag behind.
             foreach (var pair in actors)
             {
@@ -205,6 +214,60 @@ namespace PersistentWorld.Networking
                 result = ((Vector2)Camera.main.ScreenToWorldPoint(Input.mousePosition) - player.position).normalized;
             return result;
         }
+        private void AnimateLine(int id, LineRenderer line, double time)
+        {
+            if (!lineHistory.TryGetValue(id, out var samples) || samples.Count == 0) return;
+            var first = samples[0];
+            var second = first;
+            float t = 0f;
+            if (time <= first.time) second = first;
+            else
+            {
+                bool found = false;
+                for (int i = 1; i < samples.Count; i++)
+                {
+                    if (time <= samples[i].time)
+                    {
+                        second = samples[i];
+                        t = Mathf.Clamp01((float)((time - first.time) / System.Math.Max(.001, second.time - first.time)));
+                        found = true; break;
+                    }
+                    first = samples[i];
+                }
+                if (!found) second = first;
+            }
+            Vector3[] a = first.frame.points, b = second.frame.points;
+            int count = b.Length;
+            if (linePoints.Length != count) linePoints = new Vector3[count];
+            bool blend = a.Length == count;
+            for (int i = 0; i < count; i++) linePoints[i] = blend ? Vector3.Lerp(a[i], b[i], t) : b[i];
+            line.positionCount = count;
+            line.SetPositions(linePoints);
+            line.startWidth = line.endWidth = Mathf.Lerp(first.frame.width, second.frame.width, t);
+            line.startColor = line.endColor = Color.Lerp(first.frame.color, second.frame.color, t);
+        }
+
+        // 크기·색·늘린 그림 크기를 그릴 시각에 맞춰 잇는다 (최신 화면보다 뒤면 최신 값 그대로)
+        private void SampleLook(int id, double time, out Vector3 scale, out Color color, out Vector2 size)
+        {
+            var samples = history[id];
+            var first = samples[0];
+            scale = first.frame.scale; color = first.frame.color; size = first.frame.size;
+            for (int i = 1; i < samples.Count; i++)
+            {
+                var next = samples[i];
+                if (time <= next.time)
+                {
+                    float t = Mathf.Clamp01((float)((time - first.time) / System.Math.Max(.001, next.time - first.time)));
+                    scale = Vector3.Lerp(first.frame.scale, next.frame.scale, t);
+                    color = Color.Lerp(first.frame.color, next.frame.color, t);
+                    size = Vector2.Lerp(first.frame.size, next.frame.size, t);
+                    return;
+                }
+                first = next; scale = next.frame.scale; color = next.frame.color; size = next.frame.size;
+            }
+        }
+
         private void Sample(int id, double time, out Vector3 position, out float angle)
         {
             var samples = history[id];

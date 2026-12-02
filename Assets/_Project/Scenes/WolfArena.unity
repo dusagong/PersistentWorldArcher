@@ -34685,7 +34685,7 @@ MonoBehaviour:
   displayTitle: "\uC369\uC740 \uC232\uC758 \uB291\uB300\uC655"
   portrait: Wolf
   walkSpeed: 3.4
-  keepDistance: 5
+  keepDistance: 3.5
   patternInterval: 0.8
   phaseTwoAt: 0.5
   phaseShiftTime: 1.2

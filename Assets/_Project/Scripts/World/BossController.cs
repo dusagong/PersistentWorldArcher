@@ -9,7 +9,8 @@ namespace PersistentWorld.World
     // 보스 (기획서 기준)
     // - 일반 패턴 6종(돌진, 탄막, 유도탄, 지진, 전염탄, 지진 파동)을 patternInterval(3초)마다 랜덤으로 재생한다.
     //   돌진이 벽에 부딪히면 천장에서 바위가 떨어진다.
-    //   돌진은 chargeMinDistance보다 멀리 있는 플레이어가 있을 때(chargePriority 확률로 우선), 지진은 quakeTriggerDistance 안에 있을 때(quakePriority 확률로 우선) 고른다.
+    //   패턴마다 점수(weight*)를 주고 점수에 비례해 뽑는다. 돌진은 chargeMinDistance보다 먼 사람이 있을 때만(점수 ×farChargeBonus),
+    //   지진은 quakeTriggerDistance 안에 사람이 있을 때만(점수 ×nearEarthquakeBonus). 직전 패턴은 빼고, 그 전 패턴은 점수를 줄인다.
     // - 패턴 사이에는 가까운 플레이어와 거리를 두며 천천히 움직인다.
     // - HP가 phaseTwoHealthRatio 이하가 되면 페이즈 전환 패턴(20초, 조각상 4개, 십자가 안전지대, 즉사기) 후 2페이즈로 들어간다.
     // - 피해가 들어가는 범위는 BossTelegraph로 먼저 빨갛게 보여 준다.
@@ -103,11 +104,21 @@ namespace PersistentWorld.World
         [SerializeField, Tooltip("2페이즈 이동·돌진·탄 속도 배율")] private float phaseTwoSpeedMultiplier = 1.4f;
         [SerializeField, Tooltip("2페이즈 경고 시간 배율 (돌진 경로 제외)")] private float phaseTwoWarnMultiplier = .7f;
 
+        [Header("패턴 고르기 (점수에 비례해 뽑는다)")]
+        [SerializeField, Tooltip("탄막(+마지막 큰 한 방) 기본 점수")] private float weightBarrage = 1.2f;
+        [SerializeField, Tooltip("전염탄 기본 점수")] private float weightInfection = 1.2f;
+        [SerializeField, Tooltip("유도탄 기본 점수")] private float weightHoming = 1f;
+        [SerializeField, Tooltip("3단 내려찍기 기본 점수 (전염 지대가 깔려 있으면 안 나온다)")] private float weightQuakeRings = 1f;
+        [SerializeField, Tooltip("지진(점프 내려찍기) 기본 점수 (가까운 사람이 quakeTriggerDistance 안에 있을 때만)")] private float weightEarthquake = 1f;
+        [SerializeField, Tooltip("돌진 기본 점수 (chargeMinDistance보다 먼 사람이 있을 때만)")] private float weightCharge = 1f;
+        [SerializeField, Tooltip("가까운 사람이 있을 때 지진 점수 배율")] private float nearEarthquakeBonus = 2f;
+        [SerializeField, Tooltip("멀리 떨어진 사람이 있을 때 돌진 점수 배율")] private float farChargeBonus = 1.8f;
+        [SerializeField, Tooltip("전염 지대가 이미 깔려 있을 때 전염탄 점수 배율")] private float infectionActiveScale = .3f;
+        [SerializeField, Tooltip("그 전전 패턴(직전 바로 앞) 점수 배율. 직전 패턴은 0")] private float previousPatternScale = .5f;
+
         [Header("돌진")]
         [SerializeField, Tooltip("이 거리보다 멀리 있는 플레이어가 있을 때만 돌진하고, 그중 한 명을 노린다")]
         private float chargeMinDistance = 5.5f;
-        [SerializeField, Range(0f, 1f), Tooltip("멀리 있는 플레이어가 있을 때 다른 패턴보다 돌진을 먼저 고를 확률 (직전 패턴이 돌진이면 적용 안 함)")]
-        private float chargePriority = .7f;
         [SerializeField] private float chargeWarnTime = .5f;
         [SerializeField, Range(0f, 1f)] private float chargePathAlpha = .4f;
         [SerializeField] private float chargeSpeed = 28f;
@@ -140,8 +151,6 @@ namespace PersistentWorld.World
         [SerializeField] private float quakeRadius = 4.5f;
         [SerializeField, Tooltip("플레이어가 이 거리 안에 있을 때만 지진을 쓴다. 평소 유지 거리(preferredDistance)보다 크게 둘 것. 작으면 보스가 물러나서 거의 나오지 않는다")]
         private float quakeTriggerDistance = 5f;
-        [SerializeField, Range(0f, 1f), Tooltip("플레이어가 가까이 있을 때 다른 패턴보다 지진을 먼저 고를 확률")]
-        private float quakePriority = .6f;
         [SerializeField, Tooltip("지진 때 슬라임처럼 뛰어오르는 높이")] private float quakeJumpHeight = 1.6f;
         [SerializeField] private float quakeWarnTime = 1.5f;
         [SerializeField] private int quakeDamage = 18;
@@ -149,6 +158,13 @@ namespace PersistentWorld.World
         // 온라인 클라이언트가 서버 신호로 돌 조각을 직접 그릴 때 같은 그림을 쓴다
         public Sprite[] QuakeDebris => quakeDebrisSprites;
         [SerializeField, Tooltip("내려찍을 때 화면 흔들림 세기 (0이면 끔)")] private float quakeShake = .45f;
+
+        [Header("탄막 마지막 한 방 (정조준 대포알)")]
+        [SerializeField, Tooltip("조준선이 멈춘 뒤 발사까지(초). 이때 피한다. 2페이즈는 70%. 조준선은 작은 탄을 쏘는 동안 따라온다")] private float bigShotLockTime = .35f;
+        [SerializeField, Tooltip("대포알 반지름 (조준선 굵기 = 지름)")] private float bigShotRadius = .55f;
+        [SerializeField, Tooltip("대포알 속도. 2페이즈는 1.2배")] private float bigShotSpeed = 14f;
+        [SerializeField, Tooltip("맞거나 벽에 닿아 터지는 폭발 반지름")] private float bigShotBlastRadius = 1.5f;
+        [SerializeField, Tooltip("폭발 피해")] private int bigShotDamage = 24;
 
         [Header("전염탄 (한 명을 노려 전염 지대를 만든다)")]
         [SerializeField, Tooltip("원이 노린 사람을 따라다니는 시간(초). 2페이즈는 경고 배율이 붙는다")] private float infectionLockTime = 2.2f;
@@ -219,8 +235,8 @@ namespace PersistentWorld.World
         private bool phaseTwo;
         private bool performing;
         private bool inTransition;
-        private bool hasLastPattern;
-        private Pattern lastPattern;
+        private bool hasLastPattern, hasPreviousPattern;
+        private Pattern lastPattern, previousPattern;
         private bool inQuakeJump;
         private int summoning;
         private Vector3 quakeBaseScale;
@@ -295,6 +311,7 @@ namespace PersistentWorld.World
                 inQuakeJump = false;
             }
             if (ringSquash) { transform.localScale = quakeBaseScale; ringSquash = false; }
+            bigShotBusy = false;
             foreach (GameObject obj in transitionObjects)
                 if (obj != null) Destroy(obj);
             transitionObjects.Clear();
@@ -347,6 +364,7 @@ namespace PersistentWorld.World
                 }
 
                 Pattern next = ChoosePattern();
+                if (hasLastPattern) { previousPattern = lastPattern; hasPreviousPattern = true; }
                 lastPattern = next;
                 hasLastPattern = true;
                 nextPatternAt = Time.time + (phaseTwo ? phaseTwoPatternInterval : patternInterval);
@@ -359,21 +377,45 @@ namespace PersistentWorld.World
             }
         }
 
-        // 가까운 플레이어가 있으면 quakePriority, 멀리 떨어진 플레이어가 있으면 chargePriority 확률로 먼저 고른다 (같은 패턴 연속은 제외).
-        // 그 외에는 거리 조건을 만족하는 패턴 중에서 직전 패턴을 빼고 고른다. 탄막·유도탄·디버프는 항상 후보라 비지 않는다.
+        // 점수에 비례해 패턴을 뽑는다 (거리 조건으로 못 쓰는 패턴·직전 패턴은 빠진다)
         private Pattern ChoosePattern()
         {
             if (hasForcedPattern) { hasForcedPattern = false; return forcedPattern; }
-            bool quakedLast = hasLastPattern && lastPattern == Pattern.Earthquake;
-            if (!quakedLast && CanUse(Pattern.Earthquake) && Random.value < quakePriority) return Pattern.Earthquake;
-            bool chargedLast = hasLastPattern && lastPattern == Pattern.Charge;
-            if (!chargedLast && CanUse(Pattern.Charge) && Random.value < chargePriority) return Pattern.Charge;
-
-            var options = new List<Pattern>();
+            var options = new List<(Pattern pattern, float weight)>();
+            float total = 0f;
             for (int i = 0; i < PatternCount; i++)
-                if (CanUse((Pattern)i)) options.Add((Pattern)i);
-            if (hasLastPattern && options.Count > 1) options.Remove(lastPattern);
-            return options[Random.Range(0, options.Count)];
+            {
+                var pattern = (Pattern)i;
+                float w = CanUse(pattern) ? Weight(pattern) : 0f;
+                if (hasLastPattern && pattern == lastPattern) w = 0f; // 같은 패턴 연속 금지
+                if (hasPreviousPattern && pattern == previousPattern) w *= previousPatternScale;
+                if (w <= 0f) continue;
+                options.Add((pattern, w));
+                total += w;
+            }
+            if (options.Count == 0) return hasLastPattern && CanUse(lastPattern) ? lastPattern : Pattern.Barrage;
+            float roll = Random.value * total;
+            foreach (var option in options)
+            {
+                roll -= option.weight;
+                if (roll <= 0f) return option.pattern;
+            }
+            return options[options.Count - 1].pattern;
+        }
+
+        // 패턴 점수: 기본 점수 × 거리·상황 배율 (CanUse로 못 쓰는 패턴은 미리 빠진다)
+        private float Weight(Pattern pattern)
+        {
+            switch (pattern)
+            {
+                case Pattern.Barrage: return weightBarrage;
+                case Pattern.Homing: return weightHoming;
+                case Pattern.QuakeRings: return weightQuakeRings;
+                case Pattern.Earthquake: return weightEarthquake * nearEarthquakeBonus;
+                case Pattern.Charge: return weightCharge * farChargeBonus;
+                case Pattern.Debuff: return weightInfection * (InfectionActive() ? infectionActiveScale : 1f);
+                default: return 1f;
+            }
         }
 
         private bool CanUse(Pattern pattern)
@@ -507,10 +549,116 @@ namespace PersistentWorld.World
                 foreach (Vector2 d in dirs) UseArt(Shoot(d, barrageSpeed * SpeedScale, 2.5f, barrageDamage, projectileColor), Animated ? art.BarrageBall : null);
                 float interval = barrageVolleyInterval / SpeedScale;
                 Animate(BossClip.CannonFire, interval, aim);
+                // 첫 발 직후: 작은 탄으로 시선을 끄는 사이 큰 한 방 조준선이 따라오기 시작한다 (남은 연사가 끝날 즈음 고정)
+                if (v == 0)
+                {
+                    float rest = (volleys - 1) * (Warn(barrageWarnTime * .6f) + interval);
+                    StartCoroutine(BigShot(target, Mathf.Max(.5f, rest - interval * .6f)));
+                }
                 yield return new WaitForSeconds(interval);
             }
+            while (bigShotBusy && !health.IsDead) yield return null;
             Animate(BossClip.CannonReturn, .9f);
         }
+
+        // 탄막 마지막 한 방: 굵은 조준선이 한 명을 천천히 따라오다 잠깐 멈추면(고정), 큰 대포알이 빠르게 날아간다.
+        // 대포알은 사람에 맞거나 벽에 닿으면 폭발해 주변까지 피해. 고정되는 순간 옆으로 빠지거나 구르면 피한다.
+        // 2페이즈: 고정 시간이 짧고 더 빠르다.
+        private bool bigShotBusy;
+
+        private IEnumerator BigShot(Transform target, float track)
+        {
+            bigShotBusy = true;
+            try
+            {
+                yield return BigShotSteps(target, track);
+            }
+            finally { bigShotBusy = false; }
+        }
+
+        private IEnumerator BigShotSteps(Transform target, float track)
+        {
+            if (target == null || target.GetComponent<Health>().IsDead) target = RandomPlayer();
+            if (target == null) yield break;
+            float lockTime = phaseTwo ? bigShotLockTime * .7f : bigShotLockTime;
+            float width = bigShotRadius * 2f;
+
+            // ① 조준: 대포를 든 채로 굵은 줄이 대상을 따라온다
+            Vector2 dir = Aim(target);
+            Vector2 end = CastToWall(Position, dir, out _);
+            BossTelegraph path = Track(BossTelegraph.Rect(Position, end, width, track, telegraphColor).Steady(.35f));
+            float until = Time.time + track;
+            while (Time.time < until)
+            {
+                if (health.IsDead) yield break;
+                if (target != null && !target.GetComponent<Health>().IsDead) dir = Aim(target);
+                end = CastToWall(Position, dir, out _);
+                if (path != null) path.Reshape(Position, end, width);
+                yield return null;
+            }
+
+            // ② 고정: 줄이 멈추고 밝게 번쩍이며 빠르게 깜빡인다 (이때 피해야 한다)
+            if (path != null) { telegraphs.Remove(path); path.Cancel(); }
+            BossTelegraph locked = Track(BossTelegraph.Rect(Position, end, width, lockTime, new Color(1f, .35f, .2f)));
+            yield return new WaitForSeconds(lockTime);
+            if (health.IsDead) yield break;
+            Fire(locked);
+
+            // ③ 발사: 큰 대포알이 줄을 따라 날아간다
+            Animate(BossClip.CannonFire, .5f, dir);
+            if (quakeShake > 0f) CameraFollow.Shake(quakeShake * .6f, .25f);
+            Vector2 start = Position + dir * .9f;
+            GroundBurst.Rubble(start, .7f, quakeDebrisSprites, 6, 3, 0f, .7f);
+            var ball = new GameObject("Golem Big Shot");
+            patternObjects.Add(ball);
+            SpriteRenderer sprite = ball.AddComponent<SpriteRenderer>();
+            sprite.sortingOrder = 1500;
+            Sprite ballArt = Animated ? (art.HomingBall != null ? art.HomingBall : art.BarrageBall) : null;
+            if (ballArt != null)
+            {
+                sprite.sprite = ballArt;
+                ball.transform.localScale = Vector3.one * (width * 1.3f) / Mathf.Max(.01f, Mathf.Max(ballArt.bounds.size.x, ballArt.bounds.size.y));
+            }
+            else
+            {
+                sprite.sprite = CombatFeedback.Square;
+                sprite.color = projectileColor;
+                ball.transform.localScale = Vector3.one * width;
+            }
+            float speed = (phaseTwo ? bigShotSpeed * 1.2f : bigShotSpeed) * SpeedScale;
+            Vector2 at = start;
+            float spin = 0f;
+            Vector2 blastAt = end;
+            while (true)
+            {
+                if (health.IsDead || ball == null) { if (ball != null) Destroy(ball); yield break; }
+                at = Vector2.MoveTowards(at, end, speed * Time.deltaTime);
+                spin += 720f * Time.deltaTime;
+                ball.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 0f, spin));
+                bool hitSomeone = false;
+                foreach (Transform player in AlivePlayers())
+                    if (Vector2.Distance(player.position, at) <= bigShotRadius + PlayerRadius) { hitSomeone = true; break; }
+                if (hitSomeone || Vector2.Distance(at, end) < .05f) { blastAt = at; break; }
+                yield return null;
+            }
+            Destroy(ball);
+
+            // ④ 폭발: 맞은 자리(또는 벽)에서 터져 주변까지
+            Vector2 blast = blastAt;
+            HitPlayers(p => Vector2.Distance(p, blast) <= bigShotBlastRadius + PlayerRadius, bigShotDamage);
+            BossTelegraph.Shockwave(blast, bigShotBlastRadius, telegraphColor);
+            GroundBurst.Rubble(blast, bigShotBlastRadius * .8f, quakeDebrisSprites, 14, 6, 0f, 1f);
+            if (quakeShake > 0f) CameraFollow.Shake(quakeShake, .35f);
+            yield return new WaitForSeconds(.25f);
+        }
+
+        // 대상 쪽 방향 (같은 자리면 오른쪽)
+        private Vector2 Aim(Transform target)
+        {
+            Vector2 d = (Vector2)target.position - Position;
+            return d.sqrMagnitude > .01f ? d.normalized : Vector2.right;
+        }
+
 
         // 탄 판정은 그대로 두고 막대 도형 대신 그림을 똑바로 세워 보여 준다
         private static void UseArt(Projectile projectile, Sprite sprite)
@@ -780,6 +928,7 @@ namespace PersistentWorld.World
         }
 
         // ---------- 테스트 (플레이 중 인스펙터 ⋮ 메뉴에서 다음 패턴을 고른다) ----------
+        [ContextMenu("테스트: 다음 패턴 = 탄막 (+ 마지막 한 방)")] private void TestBarrage() => ForceNext(Pattern.Barrage);
         [ContextMenu("테스트: 다음 패턴 = 전염탄")] private void TestInfection() => ForceNext(Pattern.Debuff);
         [ContextMenu("테스트: 다음 패턴 = 지진 파동")] private void TestQuakeRings() => ForceNext(Pattern.QuakeRings);
         [ContextMenu("테스트: 다음 패턴 = 돌진 (멀리 있어야 함)")] private void TestCharge() => ForceNext(Pattern.Charge);

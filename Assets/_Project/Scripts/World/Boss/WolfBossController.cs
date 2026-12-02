@@ -25,7 +25,7 @@ namespace PersistentWorld.World
 
         [Header("평소 움직임")]
         [SerializeField] private float walkSpeed = 3.4f;
-        [SerializeField, Tooltip("이 거리까지 다가간 뒤 멈춘다")] private float keepDistance = 5f;
+        [SerializeField, Tooltip("이 거리까지 다가간 뒤 멈춘다 (짧을수록 근접기가 자주 나온다)")] private float keepDistance = 3.5f;
         [SerializeField, Tooltip("패턴 사이 쉬는 시간")] private float patternInterval = .8f;
 
         [Header("2페이즈 (붉은 번개)")]
@@ -42,6 +42,9 @@ namespace PersistentWorld.World
         [SerializeField, Tooltip("덮치기를 쓴 뒤 이 시간(초) 동안은 다시 쓰지 않는다")] private float pounceCooldown = 10f;
         [SerializeField, Tooltip("이 시간(초) 동안 덮치기를 안 썼으면 다음 공격은 반드시 덮치기")] private float pounceForceAfter = 20f;
         [SerializeField, Tooltip("근접 공격 전에 이 거리까지 다가간다")] private float meleeRange = 2.4f;
+        [SerializeField, Range(0f, 1f), Tooltip("노릴 사람: 이 확률로 가장 가까운 사람, 나머지는 무작위")] private float nearestTargetChance = .6f;
+        [SerializeField, Tooltip("중간 거리(4~8)에서 뇌격 점수 (다른 패턴은 1~3)")] private int beamMidWeight = 2;
+        [SerializeField, Tooltip("먼 거리(8 이상)에서 뇌격 점수")] private int beamFarWeight = 3;
 
         [Header("단독 공격")]
         [SerializeField] private int doubleDamage = 10;
@@ -84,7 +87,6 @@ namespace PersistentWorld.World
         [SerializeField, Tooltip("경로가 대상을 따라다니는 시간")] private float aimTrackTime = .55f;
         [SerializeField, Tooltip("경로가 고정된 뒤 돌진까지 (이때 피해야 한다)")] private float aimLockTime = .3f;
         [SerializeField] private float dashSpeed = 34f;
-        [SerializeField] private float slideSpeed = 24f;
         [SerializeField, Tooltip("돌진 중 잔상 간격(초)")] private float afterimageInterval = .025f;
         [SerializeField, Tooltip("노린 자리를 지나 돌진 자세로 더 달리는 거리")] private float shadowOvershoot = 1.5f;
         [SerializeField] private float pathWidth = 1.6f;
@@ -313,6 +315,7 @@ namespace PersistentWorld.World
                 blockedFor = 0f;
                 while (Time.time < until && !health.IsDead)
                 {
+                    Unstick();
                     ArcherController near = Nearest();
                     if (near != null)
                     {
@@ -353,7 +356,7 @@ namespace PersistentWorld.World
             [Attack.Jump] = Attack.Spin,          // 마지막 착지 자리에서 바로 휘감는다
             [Attack.ShadowSlash] = Attack.Beam,   // 뚫고 지나간 반대편에서 돌아서서 쏜다
             [Attack.Double] = Attack.Slash,       // 할퀴고 물러난 사람을 초승달로 마무리
-            [Attack.Roar] = Attack.Beam,          // 밀려난 사람을 멀리서 저격
+            [Attack.Roar] = Attack.Pounce,        // 밀려난 사람을 덮쳐 마무리 (덮치기 쉬는 중이면 잇지 않는다)
         };
 
         // ---------- 2페이즈 전환 ----------
@@ -625,6 +628,7 @@ namespace PersistentWorld.World
             airGround = null;
             art.SetLift(0f);
             Solid(true);
+            Unstick();
             Shake(.35f, .25f);
             WolfLightning.GroundRing(Feet, 2.5f);
             WolfImpactFx.Crack(land, 1.2f);
@@ -670,8 +674,8 @@ namespace PersistentWorld.World
             (Attack, int)[] options = distance <= 4f
                 ? new[] { (Attack.Double, 3), (Attack.Slash, 3), (Attack.Claw, 2), (Attack.Spin, 2), (Attack.ShadowSlash, 2), (Attack.Roar, 1), (Attack.Jump, 1) }
                 : distance <= 8f
-                    ? new[] { (Attack.Beam, 3), (Attack.ShadowSlash, 3), (Attack.Jump, 3), (Attack.Roar, 2), (Attack.Pounce, 2), (Attack.Double, 1) }
-                    : new[] { (Attack.Pounce, 2), (Attack.ShadowSlash, 3), (Attack.Jump, 3), (Attack.Beam, 4) };
+                    ? new[] { (Attack.Beam, beamMidWeight), (Attack.ShadowSlash, 3), (Attack.Jump, 3), (Attack.Roar, 2), (Attack.Pounce, 2), (Attack.Double, 1), (Attack.Claw, 1) }
+                    : new[] { (Attack.Pounce, 2), (Attack.ShadowSlash, 3), (Attack.Jump, 3), (Attack.Beam, beamFarWeight) };
             var pool = options.Where(o => o.Item1 != last && !(o.Item1 == Attack.Pounce && PounceCooling)).ToArray();
             int roll = Random.Range(0, pool.Sum(o => o.Item2));
             foreach (var (attack, weight) in pool) { if (roll < weight) return attack; roll -= weight; }
@@ -1367,21 +1371,15 @@ namespace PersistentWorld.World
             bool sliding = false;
             // ground: 땅 위 위치(판정 기준). 날아가는 동안 몸은 그 위로 포물선을 그린다
             Vector2 ground = transform.position;
-            float flight = Mathf.Max(.5f, targetDistance);
+            float flight = Mathf.Max(.5f, Vector2.Distance(start, wall));
             while (true)
             {
                 float travelled = Vector2.Distance(start, ground);
                 float remaining = Vector2.Distance(ground, wall);
                 if (remaining < .05f) break;
-                // 노린 자리를 지나도록 아무도 못 잡았으면 착지해 대기 자세로 벽까지 미끄러진다
-                if (!sliding && travelled > targetDistance)
-                {
-                    sliding = true;
-                    art.Play("Slide");
-                    Dust(ground + Vector2.down * .5f, 1.3f);
-                    Shake(.15f, .1f);
-                }
-                float speed = sliding ? slideSpeed : dashSpeed;
+                // 노린 자리를 지나도록 아무도 못 잡았으면 더는 잡지 않고, 체공 자세 그대로 벽까지 날아가 부딪힌다
+                if (!sliding && travelled > targetDistance) sliding = true;
+                float speed = dashSpeed;
                 Vector2 from = ground;
                 Vector2 to = Vector2.MoveTowards(from, wall, speed * Time.deltaTime);
                 // 빠르게 움직여 한 프레임에 사람을 건너뛰지 않도록, 이번에 지나간 구간 전체로 잡기 판정
@@ -1392,7 +1390,8 @@ namespace PersistentWorld.World
                     break;
                 }
                 ground = to;
-                float h = sliding ? 0f : Mathf.Sin(Mathf.Clamp01(Vector2.Distance(start, ground) / flight) * Mathf.PI) * pounceHeight;
+                // 출발부터 벽까지 한 번의 포물선 (벽에 닿기 직전에야 내려온다)
+                float h = Mathf.Sin(Mathf.Clamp01(Vector2.Distance(start, ground) / flight) * Mathf.PI) * pounceHeight;
                 airGround = h > 0f ? ground : (Vector2?)null;
                 transform.position = ground + Vector2.up * h;
                 art.SetLift(h);
@@ -1823,7 +1822,7 @@ namespace PersistentWorld.World
             if (length < 1e-5f) return;
             Vector2 from = transform.position;
             Vector2 moved = Vector2.zero;
-            if (!Blocked(from + delta)) moved = delta;
+            if (!Blocked(from + delta) || Blocked(from)) moved = delta;
             else
             {
                 // 진행 방향에서 조금씩 더 꺾어 가며 빈 쪽을 찾는다 (지난번에 비켜 간 쪽 먼저)
@@ -1860,6 +1859,37 @@ namespace PersistentWorld.World
                 yield return LeapTo(spot);
                 yield break;
             }
+            // 직선 위가 다 막혔으면: 대상과 가장 가까운 빈자리 (늑대에서 점프 거리 안)
+            Vector2? best = null;
+            float bestDistance = float.MaxValue;
+            for (float r = 1.5f; r <= 4.5f; r += 1f)
+                for (int k = 0; k < 16; k++)
+                {
+                    float a = k * Mathf.PI * 2f / 16f;
+                    Vector2 spot = aim + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                    if (Vector2.Distance(spot, from) > jumpMaxDistance || Vector2.Distance(spot, from) < 1f) continue;
+                    if (Blocked(spot + bodyOffset)) continue;
+                    float d = Vector2.Distance(spot, aim);
+                    if (d < bestDistance) { bestDistance = d; best = spot; }
+                }
+            if (best is Vector2 free) yield return LeapTo(free);
+        }
+
+        // 장애물(기둥·벽)에 몸이 박혀 있으면 가장 가까운 빈자리로 옮긴다 (착지·돌진 끝에 끼어 못 나오던 문제)
+        private void Unstick()
+        {
+            if (airGround != null || !Blocked(transform.position)) return;
+            Vector2 at = transform.position;
+            for (float r = .3f; r <= 4f; r += .3f)
+                for (int k = 0; k < 16; k++)
+                {
+                    float a = (k + (r * 3f) % 1f) * Mathf.PI * 2f / 16f;
+                    Vector2 spot = at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                    if (Blocked(spot)) continue;
+                    transform.position = spot;
+                    blockedFor = 0f;
+                    return;
+                }
         }
 
         // 살아 있는 사람 중 늑대와 같은 구역에 있는 사람만 (온라인은 마을·필드·보스방이 한 장면에 나란히 있다)
@@ -1931,10 +1961,13 @@ namespace PersistentWorld.World
         private ArcherController Nearest() =>
             Players().OrderBy(p => Vector2.Distance(p.transform.position, transform.position)).FirstOrDefault();
 
+        // 노릴 사람: nearestTargetChance 확률로 가장 가까운 사람, 아니면 무작위 (늘 먼 사람을 노려 원거리기만 쏟아지던 것을 줄인다)
         private ArcherController PickTarget()
         {
             ArcherController[] all = Players();
-            return all.Length == 0 ? null : all[Random.Range(0, all.Length)];
+            if (all.Length == 0) return null;
+            if (Random.value < nearestTargetChance) return Nearest() ?? all[0];
+            return all[Random.Range(0, all.Length)];
         }
     }
 }
