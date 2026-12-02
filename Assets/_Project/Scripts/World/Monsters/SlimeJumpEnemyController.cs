@@ -48,6 +48,7 @@ namespace PersistentWorld.World
         private Color baseColor;
         private bool visualsCaptured;
         private bool squashBody;
+        private MonsterHome home;
 
         public bool IsWindingUp => state == State.Windup;
         public bool IsAirborne => state == State.Airborne;
@@ -68,6 +69,7 @@ namespace PersistentWorld.World
         {
             body = GetComponent<Rigidbody2D>();
             health = GetComponent<Health>();
+            home = MonsterHome.Attach(gameObject);
             bodyCollider = GetComponent<Collider2D>();
             spriteRenderer = GetComponent<SpriteRenderer>();
             jumpReadyAt = Time.time + .5f;
@@ -105,6 +107,9 @@ namespace PersistentWorld.World
                 if (state == State.Windup) Enter(State.Recover);
                 return;
             }
+
+            if (!FindPlayer() || Vector2.Distance(body.position, player.position) > detectionRange)
+            { Enter(State.Chase); player = null; home.Return(moveSpeed); return; }
 
             switch (state)
             {

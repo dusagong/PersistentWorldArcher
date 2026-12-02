@@ -28,6 +28,14 @@ namespace PersistentWorld.Editor
         public static void Run()
         {
             checks = 0;
+            var marker = new Rect(100, 100, 72, 60);
+            Check(!QuestUiLayout.MarkerVisible(marker, new Rect(110, 90, 300, 156), false), "tracker hides overlapping world marker");
+            Check(QuestUiLayout.MarkerVisible(marker, new Rect(500, 90, 300, 156), false), "uncovered world marker visible");
+            Check(!QuestUiLayout.MarkerVisible(marker, new Rect(500, 90, 300, 156), true), "menu hides world marker");
+            var label = new GUIStyle(); var ink = (Color)new Color32(49, 43, 38, 255);
+            QuestUiLayout.TextColor(label, ink);
+            foreach (var state in new[] { label.normal, label.hover, label.active, label.focused, label.onNormal, label.onHover, label.onActive, label.onFocused })
+                Check(state.textColor == ink, "dialogue ink retained across GUI states");
             var q = new TutorialQuestState();
             Check(!q.ReachMove() && !q.Finish(99), "unaccepted cannot advance");
             int[] slots = { 1, 2, 0 }; q.Accept(slots); slots[0] = 3;

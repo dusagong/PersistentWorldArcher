@@ -28,6 +28,7 @@ namespace PersistentWorld.World
         private float endsAt, readyAt, contactAt;
         private bool contacted;
         private Vector2 aim = Vector2.down;
+        private MonsterHome home;
 
         public bool IsWindingUp => state == State.Windup;
         public bool IsStriking => state == State.Strike;
@@ -38,7 +39,7 @@ namespace PersistentWorld.World
         public Vector2 Facing => state == State.Chase ? body.linearVelocity : aim;
 
         private void Awake()
-        { body = GetComponent<Rigidbody2D>(); health = GetComponent<Health>(); visual = GetComponent<SpriteRenderer>(); }
+        { body = GetComponent<Rigidbody2D>(); health = GetComponent<Health>(); visual = GetComponent<SpriteRenderer>(); home = MonsterHome.Attach(gameObject); }
 
         private void FixedUpdate()
         {
@@ -49,6 +50,11 @@ namespace PersistentWorld.World
                 if (health.IsDead) { ClearWarning(); body.linearVelocity = Vector2.zero; }
                 return;
             }
+            Transform player = bounds != null ? bounds.NearestPlayer(body.position) :
+                PersistentWorld.Networking.NetworkGameWorld.Instance?.NearestLivingPlayer(body.position);
+            if (player == null || Vector2.Distance(body.position, player.position) > detectionRange ||
+                CaveEnemyBounds.Blocked(body.position, player.position))
+            { ClearWarning(); state = State.Chase; contacted = false; home.Return(moveSpeed); return; }
             if (state != State.Chase)
             {
                 body.linearVelocity = Vector2.zero;
@@ -59,11 +65,6 @@ namespace PersistentWorld.World
                 else state = State.Chase;
                 return;
             }
-            Transform player = bounds != null ? bounds.NearestPlayer(body.position) :
-                PersistentWorld.Networking.NetworkGameWorld.Instance?.NearestLivingPlayer(body.position);
-            if (player == null || Vector2.Distance(body.position, player.position) > detectionRange ||
-                CaveEnemyBounds.Blocked(body.position, player.position))
-            { body.linearVelocity = Vector2.zero; return; }
             Vector2 delta = (Vector2)player.position - body.position;
             if (delta.magnitude <= attackRange && Time.time >= readyAt)
             {

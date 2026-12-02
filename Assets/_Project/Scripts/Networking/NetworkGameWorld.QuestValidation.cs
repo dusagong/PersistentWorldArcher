@@ -28,7 +28,43 @@ namespace PersistentWorld.Networking
             }
             void Npc()
             { Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) + Vector2.left); Interact(id); }
+            foreach (var type in new[] { typeof(SlimeJumpEnemyController), typeof(DashEnemyController), typeof(RangedEnemyController), typeof(CaveArmorEnemyController), typeof(EnemyController) })
+            {
+                var subject = new GameObject("Home validation " + type.Name);
+                Vector2 spawn = Origin(GameArea.Field) + new Vector2(40, 30);
+                subject.transform.position = spawn;
+                subject.AddComponent<SpriteRenderer>();
+                var rigid = subject.AddComponent<Rigidbody2D>(); rigid.gravityScale = 0; rigid.bodyType = RigidbodyType2D.Kinematic;
+                var hp = subject.AddComponent<Health>(); hp.Configure(Faction.Enemy, 100);
+                hp.TryDamage(13, Faction.Player);
+                subject.AddComponent(type);
+                yield return null;
+                rigid.position = spawn + Vector2.right * 3; subject.transform.position = rigid.position;
+                yield return new WaitForSeconds(.15f);
+                if (!Check(Vector2.Distance(rigid.position, spawn) < .05f, "empty map restores spawn " + type.Name)) yield break;
+                Teleport(id, GameArea.Field, spawn - Origin(GameArea.Field) + Vector2.right * 30);
+                rigid.position = spawn + Vector2.right * 3; subject.transform.position = rigid.position;
+                yield return new WaitForSeconds(.15f);
+                if (!Check(rigid.linearVelocity.x < 0 && hp.Current == 87, "lost aggro walks home without healing " + type.Name)) yield break;
+                Teleport(id, GameArea.Field, spawn - Origin(GameArea.Field) + Vector2.right * 5);
+                rigid.position = spawn + Vector2.right * 3; subject.transform.position = rigid.position;
+                yield return new WaitForSeconds(.15f);
+                if (!Check(Vector2.Distance(rigid.position, spawn) > 1, "nearby player retains combat " + type.Name)) yield break;
+                Teleport(id, GameArea.Town, TownSpawn(id));
+                yield return new WaitForSeconds(.15f);
+                if (!Check(Vector2.Distance(rigid.position, spawn) < .05f &&
+                    !(subject.GetComponent<SlimeJumpEnemyController>()?.IsWindingUp ?? false) &&
+                    !(subject.GetComponent<DashEnemyController>()?.IsWindingUp ?? false) &&
+                    !(subject.GetComponent<RangedEnemyController>()?.IsAiming ?? false) &&
+                    !(subject.GetComponent<CaveArmorEnemyController>()?.IsWindingUp ?? false), "departure clears attack and restores spawn " + type.Name)) yield break;
+                Destroy(subject); yield return null;
+            }
             var starting = characters[id].For(actor.Loadout.Class).Inventory;
+            if (NetworkSandbox.HasArgument("-pwa-marker-layout-validation"))
+            {
+                Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) - new Vector2(8, 3.6f));
+                yield return new WaitForSeconds(2);
+            }
             if (!Check(starting.GetCount(MonsterDropTable.HealthPotion) == 10 && starting.GetCount(MonsterDropTable.ManaPotion) == 10 &&
                 characters[id].PotionSlots[0] == MonsterDropTable.HealthPotion && characters[id].PotionSlots[1] == MonsterDropTable.ManaPotion, "ten starter potions in each slot")) yield break;
             Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) + Vector2.left);
@@ -126,6 +162,31 @@ namespace PersistentWorld.Networking
                 ReturnToTown(id);
                 yield return new WaitForSeconds(.2f);
             }
+            if (!Check(CaveFloor != null && CaveFloor.Ready && CaveSecondFloor != null && CaveSecondFloor.Ready, "two cave floors ready")) yield break;
+            var caveGate = maps[(int)GameArea.Field2].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CaveFloor1");
+            Teleport(id, GameArea.Field2, (Vector2)caveGate.transform.position - Origin(GameArea.Field2)); UsePortal(id, caveGate);
+            actor.Health.Invulnerable = true;
+            yield return new WaitForSeconds(.2f);
+            if (!Check(Parties.Members[id].Area == GameArea.CaveFloor1 && CaveFloor.Active && CaveFloor.PartySize == 1, "party enters actual cave first floor")) yield break;
+            if (!Check(CaveFloor.GetComponentsInChildren<ServerWorldEntity>().Any(e => e.GetComponent<Health>() is Health hp && !hp.IsDead), "first floor enemies spawned")) yield break;
+            var nextGate = maps[(int)GameArea.CaveFloor1].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CaveNext");
+            Teleport(id, GameArea.CaveFloor1, (Vector2)nextGate.transform.position - Origin(GameArea.CaveFloor1)); UsePortal(id, nextGate);
+            actor.Health.Invulnerable = true;
+            yield return new WaitForSeconds(.2f);
+            if (!Check(Parties.Members[id].Area == GameArea.CaveFloor2 && CaveSecondFloor.Active, "party enters actual cave second floor")) yield break;
+            var armor = CaveSecondFloor.GetComponentInChildren<CaveArmorEnemyController>();
+            if (!Check(armor != null && armor.GetComponent<MonsterHome>() != null, "second floor armor has original spawn")) yield break;
+            var armorBody = armor.GetComponent<Rigidbody2D>(); var armorHome = armor.GetComponent<MonsterHome>();
+            armorBody.position += Vector2.right; armor.transform.position = armorBody.position;
+            var previousGate = maps[(int)GameArea.CaveFloor2].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CavePrevious");
+            Teleport(id, GameArea.CaveFloor2, (Vector2)previousGate.transform.position - Origin(GameArea.CaveFloor2)); UsePortal(id, previousGate);
+            yield return new WaitForSeconds(.2f);
+            if (!Check(Parties.Members[id].Area == GameArea.CaveFloor1 && Vector2.Distance(armorBody.position, armorHome.Position) < .05f, "empty second floor armor returns home")) yield break;
+            if (!Check(CaveSecondFloor.Active && Parties.RoomParty(GameArea.CaveFloor1) == Parties.RoomParty(GameArea.CaveFloor2), "floor switch retains shared party run")) yield break;
+            var exitGate = maps[(int)GameArea.CaveFloor1].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CaveExit");
+            Teleport(id, GameArea.CaveFloor1, (Vector2)exitGate.transform.position - Origin(GameArea.CaveFloor1)); UsePortal(id, exitGate);
+            yield return new WaitForSeconds(.2f);
+            if (!Check(Parties.Members[id].Area == GameArea.Town && !CaveFloor.Active && !CaveSecondFloor.Active && Parties.RoomParty(GameArea.CaveFloor1) == 0, "cave exit returns town and releases both floors")) yield break;
             Debug.Log("PWA_QUEST_RUNTIME_OK");
             yield return new WaitForSeconds(2); Application.Quit(0);
         }

@@ -37,6 +37,7 @@ namespace PersistentWorld.World
         private float aimEndsAt = -1f;
         private float firedAt = float.NegativeInfinity;
         private CaveEnemyBounds caveBounds;
+        private MonsterHome home;
 
         public bool IsAiming => aimEndsAt >= 0f;
 
@@ -51,6 +52,7 @@ namespace PersistentWorld.World
         {
             body = GetComponent<Rigidbody2D>();
             health = GetComponent<Health>();
+            home = MonsterHome.Attach(gameObject);
             spriteRenderer = GetComponent<SpriteRenderer>();
             fireReadyAt = Time.time + fireInterval * .5f;
         }
@@ -73,26 +75,20 @@ namespace PersistentWorld.World
 
             if (!FindPlayer())
             {
-                body.linearVelocity = Vector2.zero;
+                CancelAim(); home.Return(moveSpeed);
                 return;
             }
 
             Vector2 delta = player.position - transform.position;
             float distance = delta.magnitude;
-            if (caveBounds != null && (!caveBounds.CanDetect(player.position) ||
-                CaveEnemyBounds.Blocked(body.position, player.position)))
-            { CancelAim(); body.linearVelocity = Vector2.zero; return; }
+            if (distance > detectionRange || (caveBounds != null && (!caveBounds.CanDetect(player.position) ||
+                CaveEnemyBounds.Blocked(body.position, player.position))))
+            { CancelAim(); player = null; home.Return(moveSpeed); return; }
 
             if (IsAiming)
             {
                 body.linearVelocity = Vector2.zero;
                 if (Time.time >= aimEndsAt) Fire(delta);
-                return;
-            }
-
-            if (distance > detectionRange)
-            {
-                body.linearVelocity = Vector2.zero;
                 return;
             }
 

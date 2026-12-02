@@ -37,6 +37,9 @@ namespace PersistentWorld.Networking
             Mathf.Max(0, CombatTop - 118), Mathf.Min(Width, 340), 110);
         private Rect ContextRect => new Rect(Mathf.Clamp(contextAt.x, 0, Mathf.Max(0, Width - 240)), Mathf.Clamp(contextAt.y, 0, Mathf.Max(0, Height - 140)), 240, 140);
         public bool MenuOpen => menu;
+        public bool BlocksWorldMarkers => menu || context || result != null;
+        public bool CoversWorldMarker(Rect rect) => BlocksWorldMarkers || PartyRect.Overlaps(rect) || GuideRect.Overlaps(rect) ||
+            rect.yMax >= CombatTop || (world.Frame != null && world.Frame.inviteRemaining > 0 && InviteRect.Overlaps(rect));
         public bool BlocksKeyboard => menu || context;
         public bool BlocksPointer
         {

@@ -16,11 +16,13 @@ namespace PersistentWorld.World
         private Health health;
         private Transform player;
         private float attackReadyAt;
+        private MonsterHome home;
 
         private void Awake()
         {
             body = GetComponent<Rigidbody2D>();
             health = GetComponent<Health>();
+            home = MonsterHome.Attach(gameObject);
         }
 
         private void FixedUpdate()
@@ -32,22 +34,24 @@ namespace PersistentWorld.World
                 return;
             }
 
-            if (player == null)
+            if (PersistentWorld.Networking.NetworkGameWorld.Instance != null)
+                player = PersistentWorld.Networking.NetworkGameWorld.Instance.NearestLivingPlayer(body.position);
+            else if (player == null)
             {
                 GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
                 player = playerObject == null ? null : playerObject.transform;
             }
 
-            if (player == null)
+            if (player == null || player.GetComponent<Health>() is Health target && target.IsDead)
             {
-                return;
+                home.Return(moveSpeed); return;
             }
 
             Vector2 delta = player.position - transform.position;
             float distance = delta.magnitude;
             if (distance > detectionRange)
             {
-                body.linearVelocity = Vector2.zero;
+                home.Return(moveSpeed);
             }
             else if (distance > attackRange)
             {

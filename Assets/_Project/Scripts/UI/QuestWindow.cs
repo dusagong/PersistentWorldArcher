@@ -53,6 +53,8 @@ namespace PersistentWorld.UI
             string folder = NetworkSandbox.Argument("-pwa-quest-capture");
             if (string.IsNullOrEmpty(folder) || Frame == null || Application.isBatchMode) return;
             string stage = BlacksmithWindow.IsOpen ? (Frame.crafted ? "crafted-main" : "craft-main") : Frame.node;
+            if (string.IsNullOrEmpty(stage) && world.Local?.area == (int)GameArea.Town && world.gameCamera != null &&
+                QuestUiLayout.Marker(Frame).Length > 0 && NpcMarkerRect().Overlaps(Tracker)) stage = "marker-behind-tracker";
             if (world.Local != null && world.Frame.bossDefeatRemaining > 0) stage = "boss-defeat-" + world.Local.area + "-" + Mathf.CeilToInt(world.Frame.bossDefeatRemaining);
             else if (world.Local != null && GameAreas.IsBoss(world.Local.area) && world.Frame.bossResult != null) stage = "boss-victory-" + world.Local.area;
             if (string.IsNullOrEmpty(stage)) stage = "tracker-" + (Frame.quest >= 4 ? "finished" : !Frame.accepted ? "available" : QuestUiLayout.Marker(Frame) == "?" ? "ready" : "progress");
@@ -109,6 +111,8 @@ namespace PersistentWorld.UI
             link = new GUIStyle(button) { fontStyle = FontStyle.Bold };
             markerStyle = new GUIStyle(heading) { fontSize = 48, alignment = TextAnchor.MiddleCenter, wordWrap = false, normal = { textColor = Color.white } };
             nameStyle = new GUIStyle(heading) { fontSize = 21, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
+            foreach (var style in new[] { body, heading, small }) QuestUiLayout.TextColor(style, new Color32(49, 43, 38, 255));
+            foreach (var style in new[] { markerStyle, nameStyle }) QuestUiLayout.TextColor(style, Color.white);
         }
         private static void Fill(Rect rect, Color color) { var old = GUI.color; GUI.color = color; GUI.DrawTexture(rect, Texture2D.whiteTexture); GUI.color = old; }
         private static void Paper(Rect rect)
@@ -152,21 +156,22 @@ namespace PersistentWorld.UI
         private void OnGUI()
         {
             if (Application.isBatchMode || Frame == null || world.Local == null || OtherWindow) return;
-            EnsureStyles(); var old = GUI.matrix; GUI.matrix = Matrix4x4.Scale(Vector3.one * Scale);
+            EnsureStyles(); var old = GUI.matrix; var oldColor = GUI.color; var oldContent = GUI.contentColor; bool oldEnabled = GUI.enabled;
+            GUI.matrix = Matrix4x4.Scale(Vector3.one * Scale); GUI.color = GUI.contentColor = Color.white; GUI.enabled = true;
             if (Dialogue && (Event.current.type == EventType.KeyDown || Event.current.type == EventType.KeyUp) &&
                 (Event.current.keyCode == KeyCode.Space || Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter)) Event.current.Use();
             try
             {
                 if (!Dialogue && !journal)
                 {
-                    DrawTracker();
                     DrawWorldTarget();
                     DrawNpcMarker();
+                    DrawTracker();
                 }
                 if (journal) DrawJournal();
                 if (!string.IsNullOrEmpty(Frame.node)) DrawDialogue();
             }
-            finally { GUI.matrix = old; }
+            finally { GUI.matrix = old; GUI.color = oldColor; GUI.contentColor = oldContent; GUI.enabled = oldEnabled; }
         }
         private void DrawTracker()
         {
@@ -186,14 +191,21 @@ namespace PersistentWorld.UI
             if (symbol.Length == 0 || world.Local.area != (int)GameArea.Town || world.gameCamera == null) return;
             Vector3 point = world.gameCamera.WorldToScreenPoint(world.BlacksmithPosition + Vector2.up * 1.25f);
             if (point.z < 0) return;
-            var r = new Rect(point.x / Scale - 36, (Screen.height - point.y) / Scale - 60, 72, 60);
+            var r = NpcMarkerRect();
             if (r.xMax < 0 || r.yMax < 0 || r.xMin > Width || r.yMin > Height) return;
+            var hud = NetworkPartyHud.Instance;
+            if (!QuestUiLayout.MarkerVisible(r, Tracker, hud != null && hud.CoversWorldMarker(r))) return;
             var old = GUI.color;
             GUI.color = Color.black;
             for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++)
                 if (x != 0 || y != 0) GUI.Label(new Rect(r.x + x, r.y + y, r.width, r.height), symbol, markerStyle);
             GUI.color = symbol == "..." ? new Color32(213, 217, 225, 255) : new Color32(255, 213, 73, 255);
             GUI.Label(r, symbol, markerStyle); GUI.color = old;
+        }
+        private Rect NpcMarkerRect()
+        {
+            Vector3 point = world.gameCamera.WorldToScreenPoint(world.BlacksmithPosition + Vector2.up * 1.25f);
+            return new Rect(point.x / Scale - 36, (Screen.height - point.y) / Scale - 60, 72, 60);
         }
         private void DrawWorldTarget()
         {

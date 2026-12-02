@@ -42,6 +42,7 @@ namespace PersistentWorld.World
         private Vector2 dashDirection;
         private bool hitThisDash;
         private CaveEnemyBounds caveBounds;
+        private MonsterHome home;
 
         public bool IsDashing => state == State.Dash;
         public bool IsWindingUp => state == State.Windup;
@@ -69,6 +70,7 @@ namespace PersistentWorld.World
         {
             body = GetComponent<Rigidbody2D>();
             health = GetComponent<Health>();
+            home = MonsterHome.Attach(gameObject);
             spriteRenderer = GetComponent<SpriteRenderer>();
             warningLine = CreateWarningLine();
         }
@@ -88,6 +90,10 @@ namespace PersistentWorld.World
                 body.linearVelocity = Vector2.zero;
                 return;
             }
+
+            if (!FindPlayer() || Vector2.Distance(body.position, player.position) > detectionRange ||
+                (caveBounds != null && (!caveBounds.CanDetect(player.position) || CaveEnemyBounds.Blocked(body.position, player.position))))
+            { Enter(State.Chase); player = null; home.Return(moveSpeed); return; }
 
             switch (state)
             {
