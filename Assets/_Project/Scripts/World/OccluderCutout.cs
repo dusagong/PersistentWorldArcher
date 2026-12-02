@@ -12,7 +12,7 @@ namespace PersistentWorld.World
     // 가리는 물체는 그 순간에만 컷아웃 재질로 바뀌는데, 이 재질이 그림 자리에 스텐실 표시를 남기고 실루엣은 그 위에만 그려진다.
     public sealed class OccluderCutout : MonoBehaviour
     {
-        private const float Radius = 1.25f;        // 뚫는 원 반지름 (월드 유닛)
+        private const float Radius = 1f;           // 뚫는 원 반지름 (월드 유닛)
         private const float ChestHeight = .55f;    // 원 중심: 발에서 이만큼 위
         private const float MinHeight = .9f;       // 이보다 낮은 그림(풀·울타리)은 가릴 일이 없어 제외
         private const float FadeTime = .15f;       // 뚫리고 메워지는 시간
@@ -101,7 +101,13 @@ namespace PersistentWorld.World
                     Bounds b = body.Renderer.bounds;
                     bool hidden = false;
                     foreach (Target t in visible)
-                        if (t.Renderer.sortingOrder > body.Renderer.sortingOrder && Overlaps(t.Renderer.bounds, b)) { t.HidesOther = true; hidden = true; }
+                    {
+                        Bounds o = t.Renderer.bounds;
+                        // 몸보다 훨씬 작은 소품(비석·바위) 뒤에 큰 몸(보스)이 일부 가린 건 실루엣을 그리지 않는다:
+                        // 몸 대부분이 보이는데 소품 모양대로 색이 채워져 네모처럼 보였다 (골렘 박격포 때 분홍 네모)
+                        if (o.size.y < b.size.y * .7f) continue;
+                        if (t.Renderer.sortingOrder > body.Renderer.sortingOrder && Overlaps(o, b)) { t.HidesOther = true; hidden = true; }
+                    }
                     if (hidden) ShowSilhouette(body);
                 }
             HideUnusedSilhouettes();
@@ -130,14 +136,17 @@ namespace PersistentWorld.World
             }
         }
 
+        // 정말 내 캐릭터를 가리는지: 원이 스치기만 해도 뚫던 것(집 옆에 붙어 지나가도 집 전체가 뚫림)을,
+        // 캐릭터 몸 가운데가 그림 폭 안쪽(가장자리 빈 여백을 뺀)에 들어와 있고 그림이 몸 높이를 덮을 때만으로 좁혔다
         private static bool Occludes(SpriteRenderer renderer, Vector2 center, int playerOrder)
         {
             if (renderer.sortingOrder <= playerOrder) return false; // 내 캐릭터보다 뒤
             Bounds b = renderer.bounds;
-            // 원과 그림 영역이 겹치는지 (영역에서 가장 가까운 점까지 거리)
-            float dx = Mathf.Max(b.min.x - center.x, 0f, center.x - b.max.x);
-            float dy = Mathf.Max(b.min.y - center.y, 0f, center.y - b.max.y);
-            return dx * dx + dy * dy < Radius * Radius * .8f;
+            float feetY = center.y - ChestHeight;
+            float inset = Mathf.Min(.35f, b.size.x * .15f); // 그림 양옆의 투명한 여백만큼 안쪽으로
+            if (center.x < b.min.x + inset || center.x > b.max.x - inset) return false; // 옆에 붙어 지나가는 중
+            // 그림이 몸(발 위 0.3 ~ 머리)을 덮고 있어야 한다
+            return b.min.y < feetY + .5f && b.max.y > feetY + .7f;
         }
 
         // 2D로 겹치는지 (몸 영역의 가운데 부분이 가리개 영역 안에 들어오는지: 살짝 스치는 건 무시)
@@ -264,6 +273,9 @@ namespace PersistentWorld.World
             foreach (WorldDepthSort sorter in FindObjectsByType<WorldDepthSort>(FindObjectsSortMode.None))
             {
                 if (sorter.GetComponentInParent<Health>() != null) continue;
+                // 캐릭터·NPC(마을 안내인·대장장이 등)는 몸(Health)은 없어도 사람이라 뚫지 않는다
+                if (sorter.GetComponentInParent<NpcDialogue>() != null || sorter.GetComponentInParent<BlacksmithNpc>() != null) continue;
+                if (sorter.GetComponentInParent<PersistentWorld.Player.ArcherController>() != null || sorter.GetComponentInParent<TrainingCompanion>() != null) continue;
                 foreach (SpriteRenderer renderer in sorter.GetComponentsInChildren<SpriteRenderer>(true))
                 {
                     if (known.Contains(renderer) || renderer.sprite == null) continue;

@@ -77,7 +77,8 @@ namespace PersistentWorld.World
             // 잡기 기술(덮치기): 사전 예고(잡기 시작) → 돌진하며 잡기(잡는중) → 흔들기 → 내려찍기
             ["Aim"] = new Clip("Aim", 0, 11, 14f, false, Hold),
             ["GrabFly"] = new Clip("Grab", 3, 3, 12f, false, Hold),   // 잡는중 4번 프레임 (도약 그림이 없을 때)
-            ["PounceFly"] = new Clip("Leap", 0, 15, 40f, false, Hold), // 덮치기 체공: 앞발을 뻗고 날며 입을 크게 벌린다
+            ["PounceFly"] = new Clip("Leap", 0, 7, 40f, false, "PounceGlide"), // 덮치기 체공: 앞발을 뻗고 날아올라 입을 크게 벌린다
+            ["PounceGlide"] = new Clip("Leap", 6, 11, 14f, true),       // 벽에 닿을 때까지 네 발을 뻗은 채 날아간다 (입을 벌린 체공 프레임 반복)
             ["Grab"] = new Clip("Grab", 4, 11, 20f, false, "Shake"),  // 잡은 뒤 5번 프레임부터 끝까지
             ["Slide"] = new Clip("Idle", 0, 0, 12f, false, Hold),     // 빗나가면 대기 자세 그대로 벽까지 미끄러진다
             // 그림자 참격: 준비 → 검은 그림자로 관통 → 반대편에서 뒤돌아봄 → 숨 고르기

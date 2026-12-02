@@ -25,6 +25,18 @@ namespace PersistentWorld.World
             int total = progress.Success ? int.Parse(progress.Groups[2].Value) : 0;
             string instruction = Regex.Replace(line, @"\s*\d+\s*/\s*\d+", "").Trim();
 
+            // 띠 전체(글자·줄무늬·숫자 포함)를 위쪽 가운데 기준으로 Scale만큼 줄여 그린다 (모양은 그대로, 크기만 작게)
+            Matrix4x4 outer = GUI.matrix;
+            GUIUtility.ScaleAroundPivot(Vector2.one * Scale, new Vector2(screenWidth / 2f, y));
+            DrawBody(heading, head, instruction, seconds, done, total, screenWidth, y);
+            GUI.matrix = outer;
+        }
+
+        // 경고 띠 크기 배율 (1 = 원래 크기 560×86)
+        private const float Scale = .72f;
+
+        private static void DrawBody(string heading, string head, string instruction, int seconds, int done, int total, float screenWidth, float y)
+        {
             float w = Mathf.Min(560, screenWidth - 32), h = 86;
             var r = new Rect((screenWidth - w) / 2f, y, w, h);
             float time = Time.unscaledTime;
