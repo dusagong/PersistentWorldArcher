@@ -8,6 +8,6 @@ namespace PersistentWorld.Networking
         public ulong ClientId;
         public GameArea Area;
         public CharacterClass StartingClass;
-        public bool BattleActive => Area.IsBoss() && NetworkGameWorld.Instance != null && NetworkGameWorld.Instance.BattleActiveIn(Area);
+        public bool BattleActive => Area.IsPartyRoom() && NetworkGameWorld.Instance != null && NetworkGameWorld.Instance.BattleActiveIn(Area);
     }
 }

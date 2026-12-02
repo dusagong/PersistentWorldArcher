@@ -36,6 +36,7 @@ namespace PersistentWorld.World
         private float fireReadyAt;
         private float aimEndsAt = -1f;
         private float firedAt = float.NegativeInfinity;
+        private CaveEnemyBounds caveBounds;
 
         public bool IsAiming => aimEndsAt >= 0f;
 
@@ -56,6 +57,7 @@ namespace PersistentWorld.World
 
         private void FixedUpdate()
         {
+            if (caveBounds == null) caveBounds = GetComponent<CaveEnemyBounds>();
             if (GetComponent<CombatStatus>() is CombatStatus status && status.IsDisplaced)
             {
                 CancelAim();
@@ -77,6 +79,9 @@ namespace PersistentWorld.World
 
             Vector2 delta = player.position - transform.position;
             float distance = delta.magnitude;
+            if (caveBounds != null && (!caveBounds.CanDetect(player.position) ||
+                CaveEnemyBounds.Blocked(body.position, player.position)))
+            { CancelAim(); body.linearVelocity = Vector2.zero; return; }
 
             if (IsAiming)
             {
@@ -95,13 +100,15 @@ namespace PersistentWorld.World
             else if (distance > preferredRange) body.linearVelocity = delta.normalized * moveSpeed;
             else body.linearVelocity = Vector2.zero;
 
+            if (caveBounds != null) body.linearVelocity = caveBounds.Limit(body.position, body.linearVelocity);
+
             if (Time.time >= fireReadyAt && distance <= preferredRange + 1f) BeginAim();
         }
 
         private bool FindPlayer()
         {
             if (PersistentWorld.Networking.NetworkGameWorld.Instance != null)
-            { player = PersistentWorld.Networking.NetworkGameWorld.Instance.NearestLivingPlayer(transform.position); return player != null; }
+            { player = caveBounds != null ? caveBounds.NearestPlayer(transform.position) : PersistentWorld.Networking.NetworkGameWorld.Instance.NearestLivingPlayer(transform.position); return player != null; }
             if (player == null)
             {
                 GameObject playerObject = GameObject.FindGameObjectWithTag("Player");

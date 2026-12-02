@@ -128,12 +128,12 @@ namespace PersistentWorld.Networking
                 GUILayout.BeginArea(ContextRect, GUI.skin.box);
                 if (partyContext)
                 {
-                    if (RpgGuiJuice.LayoutButton(GameAreas.IsBoss(me.area) ? "탈퇴하기 · 마을 귀환" : "탈퇴하기")) { Send(PartyCommand.Leave); context = false; }
+                    if (RpgGuiJuice.LayoutButton(((GameArea)me.area).IsPartyRoom() ? "탈퇴하기 · 마을 귀환" : "탈퇴하기")) { Send(PartyCommand.Leave); context = false; }
                 }
                 else
                 {
                     PlayerFrame selected = world.Frame.players.FirstOrDefault(p => p.id == target);
-                    GUI.enabled = selected != null && selected.party == 0 && !GameAreas.IsBoss(me.area);
+                    GUI.enabled = selected != null && selected.party == 0 && !((GameArea)me.area).IsPartyRoom();
                     if (RpgGuiJuice.LayoutButton("파티 초대")) { Send(PartyCommand.Invite, target); context = false; }
                     GUI.enabled = true;
                 }
@@ -152,7 +152,7 @@ namespace PersistentWorld.Networking
             }
             if (GameAreas.IsBoss(me.area) && !string.IsNullOrEmpty(world.Frame.bossNotice)) PersistentWorld.World.BossWarningBanner.Draw(world.Frame.bossNotice, Width, 134);
             if (world.Frame.bossDefeatRemaining > 0) DrawNotice("토벌 실패\n" + Mathf.CeilToInt(world.Frame.bossDefeatRemaining) + "초 후 마을로 이동", Height / 2f - 35, 440, RpgGuiTheme.Red);
-            else if (me.hp == 0) DrawNotice("사망\n" + (GameAreas.IsBoss(me.area) ? "보스전 종료 또는 힐러 부활까지 대기" : "10초 후 마을 귀환"), Height / 2f - 35, 400, RpgGuiTheme.Red);
+            else if (me.hp == 0) DrawNotice("사망\n" + (((GameArea)me.area).IsDungeon() ? "파티 전멸 또는 힐러 부활까지 대기" : GameAreas.IsBoss(me.area) ? "보스전 종료 또는 힐러 부활까지 대기" : "10초 후 마을 귀환"), Height / 2f - 35, 400, RpgGuiTheme.Red);
             if (!menu && !ItemWindows.BlocksGameplay && !string.IsNullOrEmpty(world.Frame.prompt))
                 DrawNotice(world.Frame.prompt, CombatTop - 12, 400, RpgGuiTheme.Gold, true);
             if (!menu && me.area == (int)GameArea.Tutorial)

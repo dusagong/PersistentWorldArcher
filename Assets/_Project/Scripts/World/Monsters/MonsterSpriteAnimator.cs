@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PersistentWorld.World
 {
-    public enum MonsterArt { Monster01, Monster02, Monster03 }
+    public enum MonsterArt { Monster01, Monster02, Monster03, CaveHunter, CaveCaster, CaveArmor }
     public enum MonsterAnimPhase { Move, Windup, Attack, Recover }
 
     // 몬스터 컨트롤러가 현재 행동 단계와 바라보는 방향을 알려 준다.
@@ -26,7 +26,9 @@ namespace PersistentWorld.World
         {
             public readonly string Suffix;
             public readonly int Columns, Rows;
-            public Sheet(string suffix, int columns, int rows) { Suffix = suffix; Columns = columns; Rows = rows; }
+            public readonly int First, Count;
+            public Sheet(string suffix, int columns, int rows, int first = 0, int count = 0)
+            { Suffix = suffix; Columns = columns; Rows = rows; First = first; Count = count; }
         }
 
         private readonly struct Definition
@@ -62,6 +64,9 @@ namespace PersistentWorld.World
 
         private static Definition Define(MonsterArt id) => id switch
         {
+            MonsterArt.CaveArmor => new Definition(new Sheet("Actions", 6, 2, 0, 6), new Sheet("Slam", 4, 2), 3, 6, new Sheet("Actions", 6, 2, 0, 1)),
+            MonsterArt.CaveHunter => new Definition(new Sheet("Actions", 6, 2, 0, 6), new Sheet("Actions", 6, 2, 6, 6), 2, 4, new Sheet("Actions", 6, 2, 0, 1)),
+            MonsterArt.CaveCaster => new Definition(new Sheet("Actions", 6, 2, 0, 6), new Sheet("Actions", 6, 2, 6, 6), 2, 6, new Sheet("Actions", 6, 2, 0, 1)),
             // 초록 슬라임: 납작하게 움츠림 → 잔상을 남기며 돌진 → 원래 모양으로 복귀. 이동은 왼쪽, 돌진은 오른쪽을 보고 그려져 있다.
             MonsterArt.Monster01 => new Definition(new Sheet("Move", 6, 6), new Sheet("Attack", 6, 6), 18, 24, attackMirrored: true),
             // 가방 멘 초록 몬스터: 팔을 뒤로 빼며 조준 → 던진 뒤 자세 복귀
@@ -126,10 +131,15 @@ namespace PersistentWorld.World
             // 이동 시트 첫 프레임(기본 자세)의 키로 크기를 정한다. 세 시트 모두 같은 배율로 그려져 있어 같은 PPU를 쓴다.
             RectInt first = SpriteSheetSlicer.FirstFrameBounds(move, definition.Move.Columns, definition.Move.Rows);
             float ppu = first.height / Mathf.Max(.01f, bodyHeight);
+            Texture2D attack = Texture(id, definition.Attack);
+            // The separately authored slam keeps its own resolution; neutral pose 0 is the body-size reference.
+            RectInt attackBody = id == MonsterArt.CaveArmor && attack != null
+                ? SpriteSheetSlicer.FirstFrameBounds(attack, definition.Attack.Columns, definition.Attack.Rows) : first;
+            float attackPpu = id == MonsterArt.CaveArmor ? attackBody.height / Mathf.Max(.01f, bodyHeight) : ppu;
             var result = new Frames
             {
                 Move = Slice(id, move, definition.Move, ppu, first.height),
-                Attack = Slice(id, Texture(id, definition.Attack), definition.Attack, ppu, first.height)
+                Attack = Slice(id, attack, definition.Attack, attackPpu, attackBody.height)
             };
             if (definition.Idle.HasValue) result.Idle = Slice(id, Texture(id, definition.Idle.Value), definition.Idle.Value, ppu, first.height);
             if (result.Attack == null) return null;
@@ -140,7 +150,13 @@ namespace PersistentWorld.World
         private static Texture2D Texture(MonsterArt id, Sheet sheet) =>
             SpriteSheetSlicer.Load("Monsters/" + id + sheet.Suffix, sheet.Columns, sheet.Rows);
 
-        private static Sprite[] Slice(MonsterArt id, Texture2D texture, Sheet sheet, float ppu, int bodyHeight) =>
-            SpriteSheetSlicer.Slice(texture, sheet.Columns, sheet.Rows, ppu, bodyHeight, id + sheet.Suffix);
+        private static Sprite[] Slice(MonsterArt id, Texture2D texture, Sheet sheet, float ppu, int bodyHeight)
+        {
+            Sprite[] all = SpriteSheetSlicer.Slice(texture, sheet.Columns, sheet.Rows, ppu, bodyHeight, id + sheet.Suffix);
+            if (all == null || sheet.Count == 0) return all;
+            var selected = new Sprite[sheet.Count];
+            System.Array.Copy(all, sheet.First, selected, 0, sheet.Count);
+            return selected;
+        }
     }
 }

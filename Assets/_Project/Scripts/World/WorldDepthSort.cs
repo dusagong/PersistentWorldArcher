@@ -11,7 +11,11 @@ namespace PersistentWorld.World
 
         private void LateUpdate()
         {
-            int order = 1000 - Mathf.RoundToInt(transform.position.y * 100f);
+            // Cave rooms reach Y=30: retain feet sorting above their fixed ground tilemaps.
+            bool cave = gameObject.scene.name == "CaveFloor1" || gameObject.scene.name == "CaveFloor2" ||
+                (PersistentWorld.Networking.NetworkGameWorld.Instance != null &&
+                 PersistentWorld.Networking.GameAreas.IsDungeon(PersistentWorld.Networking.NetworkGameWorld.AreaAt(transform.position)));
+            int order = (cave ? 10000 : 1000) - Mathf.RoundToInt(transform.position.y * 100f);
             foreach (SpriteRenderer renderer in renderers)
                 renderer.sortingOrder = order;
         }

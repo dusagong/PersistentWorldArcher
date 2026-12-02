@@ -108,6 +108,9 @@ namespace PersistentWorld.Editor
                 }
                 EditorSceneManager.CloseScene(source, true);
                 CooperativeMapLayouts.Configure(world, area);
+                // Cave scenes contain no source player: their entrances must survive every client/server preparation.
+                if (area == GameArea.CaveFloor1) world.mapSpawns[(int)area] = new Vector2(-25, -15) * CaveFloorBuilder.MapScale;
+                else if (area == GameArea.CaveFloor2) world.mapSpawns[(int)area] = CaveSecondFloorBuilder.Entrance;
             }
             string registryPath = Folder + "/NetworkGameAssets.asset";
             NetworkGameAssets registry = AssetDatabase.LoadAssetAtPath<NetworkGameAssets>(registryPath);

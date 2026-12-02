@@ -36,7 +36,14 @@ namespace PersistentWorld.Networking
         public BossController CurrentBoss { get; private set; }
         // 늑대 보스방(두 번째 필드의 보스)
         public WolfBossController CurrentWolf { get; private set; }
-        public bool BattleActiveIn(GameArea area) => area == GameArea.WolfArena
+        private CaveDungeonFloor CaveFloor => maps != null && maps.Length > (int)GameArea.CaveFloor1 && maps[(int)GameArea.CaveFloor1] != null
+            ? maps[(int)GameArea.CaveFloor1].GetComponentInChildren<CaveDungeonFloor>(true) : null;
+        private CaveDungeonSecondFloor CaveSecondFloor => maps != null && maps.Length > (int)GameArea.CaveFloor2 && maps[(int)GameArea.CaveFloor2] != null
+            ? maps[(int)GameArea.CaveFloor2].GetComponentInChildren<CaveDungeonSecondFloor>(true) : null;
+        public bool BattleActiveIn(GameArea area) => area.IsDungeon()
+            ? Parties.RoomParty(GameArea.CaveFloor1) != 0 && (area == GameArea.CaveFloor1
+                ? CaveFloor != null && CaveFloor.Active : CaveSecondFloor != null && CaveSecondFloor.Active)
+            : area == GameArea.WolfArena
             ? Parties.RoomParty(GameArea.WolfArena) != 0 && CurrentWolf != null && !CurrentWolf.GetComponent<Health>().IsDead
             : BossBattleActive;
         public int ValidationStage { get; set; }
@@ -113,7 +120,7 @@ namespace PersistentWorld.Networking
         private int previousBossParty;
         private int viewedArea = -1;
         public static Vector2 Origin(GameArea area) => Vector2.right * ((int)area * 1000);
-        public static GameArea AreaAt(Vector2 position) => (GameArea)Mathf.Clamp(Mathf.RoundToInt(position.x / 1000), 0, (int)GameArea.WolfArena);
+        public static GameArea AreaAt(Vector2 position) => (GameArea)Mathf.Clamp(Mathf.RoundToInt(position.x / 1000), 0, (int)GameArea.CaveFloor2);
         public static bool SameArea(Vector2 a, Vector2 b) => Instance == null || AreaAt(a) == AreaAt(b);
 
         private void Awake()
@@ -248,8 +255,8 @@ namespace PersistentWorld.Networking
                 case PartyCommand.Accept: Parties.Respond(id, true, Time.unscaledTime, out reason); break;
                 case PartyCommand.Decline: Parties.Respond(id, false, Time.unscaledTime, out reason); break;
                 case PartyCommand.Leave:
-                    bool inBoss = Parties.Members[id].Area.IsBoss();
-                    if (Parties.Leave(id, out reason) && inBoss) ReturnToTown(id);
+                    bool inPartyRoom = Parties.Members[id].Area.IsPartyRoom();
+                    if (Parties.Leave(id, out reason) && inPartyRoom) ReturnToTown(id);
                     break;
                 case PartyCommand.Interact: Interact(id); break;
                 case PartyCommand.Equip:
@@ -266,7 +273,7 @@ namespace PersistentWorld.Networking
                     break;
                 case PartyCommand.Menu: actor.SetMenuOpen(first != 0); break;
                 case PartyCommand.Tutorial:
-                    if (Parties.Members[id].Area.IsBoss() || actor.Health.IsDead)
+                    if (Parties.Members[id].Area.IsPartyRoom() || actor.Health.IsDead)
                     { reason = "보스전 또는 사망 중에는 연습장에 입장할 수 없습니다."; break; }
                     if (Parties.Members[id].Area == GameArea.Tutorial) ReturnToTown(id);
                     else
@@ -316,6 +323,31 @@ namespace PersistentWorld.Networking
                     ReturnToTownAt(member.Id, ClearLanding(FountainArrival() + Vector2.right * (.5f * index++)));
                 return;
             }
+            if (portal.Destination == "CaveFloor1")
+            {
+                CaveDungeonFloor floor = CaveFloor;
+                if (floor == null || !floor.Ready) { Message(id, "동굴이 아직 준비되지 않았습니다."); return; }
+                SyncMembers();
+                if (!Parties.EnterDungeon(id, out ulong[] enteringCave, out string caveReason)) { Message(id, caveReason); return; }
+                for (int i = 0; i < enteringCave.Length; i++)
+                    Teleport(enteringCave[i], GameArea.CaveFloor1, mapSpawns[(int)GameArea.CaveFloor1] + Vector2.right * (.6f * i));
+                floor.StartRun((ulong)Parties.RoomParty(GameArea.CaveFloor1), enteringCave.Length);
+                foreach (ulong member in enteringCave) Message(member, "파티가 동굴 1층에 입장했습니다.");
+                return;
+            }
+            if (Parties.Members[id].Area.IsDungeon())
+            {
+                if (portal.Destination == "CaveExit") EndCaveRun();
+                else if (portal.Destination == "CaveNext")
+                {
+                    if (Parties.Members[id].Area == GameArea.CaveFloor1)
+                        ChangeCaveFloor(id, GameArea.CaveFloor2);
+                    else Message(id, "3층 준비 중입니다.");
+                }
+                else if (portal.Destination == "CavePrevious" && Parties.Members[id].Area == GameArea.CaveFloor2)
+                    ChangeCaveFloor(id, GameArea.CaveFloor1);
+                return;
+            }
             if (portal.Destination == "BossArena" || portal.Destination == "WolfArena")
             {
                 GameArea room = portal.Destination == "WolfArena" ? GameArea.WolfArena : GameArea.BossArena;
@@ -356,6 +388,45 @@ namespace PersistentWorld.Networking
             ReturnToTownAt(id, Origin(GameArea.Town) + TownSpawn(id));
         }
         private Vector2 TownSpawn(ulong id) => mapSpawns[(int)GameArea.Town] + new Vector2((int)(id % 4) - 1.5f, 0);
+        private void ChangeCaveFloor(ulong id, GameArea destination)
+        {
+            SyncMembers();
+            GameArea source = Parties.Members[id].Area;
+            if (!Parties.CanChangeDungeonFloor(id, source, out ulong[] moving, out string reason)) { Message(id, reason); return; }
+            if (moving.Any(member => !Actors.ContainsKey(member))) { Message(id, "파티원 연결을 확인해주세요."); return; }
+            Vector2 spawn;
+            if (destination == GameArea.CaveFloor2)
+            {
+                if (CaveFloor == null || !CaveFloor.Active || CaveSecondFloor == null || !CaveSecondFloor.Ready ||
+                    mapSpawns == null || mapSpawns.Length <= (int)destination)
+                { Message(id, "동굴 2층이 아직 준비되지 않았습니다."); return; }
+                spawn = mapSpawns[(int)destination];
+                if (!CaveSecondFloor.Active)
+                    CaveSecondFloor.StartRun((ulong)Parties.RoomParty(GameArea.CaveFloor1), CaveFloor.PartySize);
+            }
+            else
+            {
+                ScenePortal previous = FindObjectsByType<ScenePortal>(FindObjectsSortMode.None)
+                    .FirstOrDefault(p => p.Destination == "CaveNext" && AreaAt(p.transform.position) == GameArea.CaveFloor1);
+                if (previous == null || CaveFloor == null || !CaveFloor.Active)
+                { Message(id, "이전 층 출구가 아직 준비되지 않았습니다."); return; }
+                spawn = (Vector2)previous.transform.position - Origin(destination) + Vector2.down;
+            }
+            for (int i = 0; i < moving.Length; i++)
+            {
+                Teleport(moving[i], destination, spawn + Vector2.right * (.6f * i));
+                Message(moving[i], destination == GameArea.CaveFloor2 ? "동굴 2층에 입장했습니다." : "동굴 1층으로 돌아왔습니다.");
+            }
+        }
+        private void EndCaveRun()
+        {
+            CaveFloor?.ResetRun();
+            CaveSecondFloor?.ResetRun();
+            foreach (PartyMember member in Parties.Members.Values.Where(m => m.Area.IsDungeon()).ToArray()) ReturnToTown(member.Id);
+            ClearRoom(GameArea.CaveFloor1);
+            if (maps != null && maps.Length > (int)GameArea.CaveFloor2 && maps[(int)GameArea.CaveFloor2] != null)
+                ClearRoom(GameArea.CaveFloor2);
+        }
         public void Teleport(ulong id, GameArea area, Vector2 local)
         {
             if (!Actors.TryGetValue(id, out ArcherController actor)) return;
@@ -399,6 +470,13 @@ namespace PersistentWorld.Networking
                         Teleport(pair.Key, area, mapSpawns[(int)area]);
                     }
             SyncMembers(); Parties.Expire(Time.unscaledTime);
+            int caveParty = Parties.RoomParty(GameArea.CaveFloor1);
+            if (caveParty != 0)
+            {
+                PartyMember[] caveMembers = Parties.Group(caveParty).Where(m => m.Area.IsDungeon()).ToArray();
+                if (caveMembers.Length == 0 || caveMembers.All(m => !m.Alive)) EndCaveRun();
+            }
+            else if ((CaveFloor != null && CaveFloor.Active) || (CaveSecondFloor != null && CaveSecondFloor.Active)) EndCaveRun();
             // 보스방마다: 들어간 파티가 전멸하면 마을로
             TickBattleTravel();
             if (previousBossParty != 0 && Parties.BossParty == 0) ResetBoss();
@@ -475,7 +553,8 @@ namespace PersistentWorld.Networking
         // 보스방에 남은 연출 조각(경고 장판·투사체 등)을 지운다
         private void ClearRoom(GameArea room)
         {
-            foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+            // NetworkManager moves this object to DontDestroyOnLoad; room effects stay in the map scene.
+            foreach (GameObject root in maps[(int)room].gameObject.scene.GetRootGameObjects())
                 if (root != gameObject && root.transform.parent == null && root.GetComponent<NetworkObject>() == null &&
                     root.GetComponent<NetworkActorContext>() == null && AreaAt(root.transform.position) == room &&
                     !maps.Any(m => m.gameObject == root)) Destroy(root);

@@ -41,6 +41,7 @@ namespace PersistentWorld.World
         private float dashReadyAt;
         private Vector2 dashDirection;
         private bool hitThisDash;
+        private CaveEnemyBounds caveBounds;
 
         public bool IsDashing => state == State.Dash;
         public bool IsWindingUp => state == State.Windup;
@@ -74,6 +75,7 @@ namespace PersistentWorld.World
 
         private void FixedUpdate()
         {
+            if (caveBounds == null) caveBounds = GetComponent<CaveEnemyBounds>();
             if (GetComponent<CombatStatus>() is CombatStatus status && status.IsDisplaced)
             {
                 if (state == State.Windup || state == State.Dash) EnterRecover();
@@ -94,6 +96,7 @@ namespace PersistentWorld.World
                 case State.Dash: TickDash(); break;
                 case State.Recover: TickRecover(); break;
             }
+            if (caveBounds != null) body.linearVelocity = caveBounds.Limit(body.position, body.linearVelocity);
         }
 
         private void TickChase()
@@ -106,7 +109,8 @@ namespace PersistentWorld.World
 
             Vector2 delta = player.position - transform.position;
             float distance = delta.magnitude;
-            if (distance > detectionRange)
+            if (distance > detectionRange || (caveBounds != null &&
+                (!caveBounds.CanDetect(player.position) || CaveEnemyBounds.Blocked(body.position, player.position))))
             {
                 body.linearVelocity = Vector2.zero;
                 return;
@@ -131,6 +135,9 @@ namespace PersistentWorld.World
 
         private void TickDash()
         {
+            if (caveBounds != null && (!caveBounds.Contains(body.position + dashDirection * .65f) ||
+                CaveEnemyBounds.Blocked(body.position, body.position + dashDirection * .65f)))
+            { EnterRecover(); return; }
             body.linearVelocity = dashDirection * dashSpeed;
             if (!hitThisDash && FindPlayer() &&
                 Vector2.Distance(player.position, transform.position) <= hitRadius &&
@@ -176,7 +183,7 @@ namespace PersistentWorld.World
         private bool FindPlayer()
         {
             if (PersistentWorld.Networking.NetworkGameWorld.Instance != null)
-            { player = PersistentWorld.Networking.NetworkGameWorld.Instance.NearestLivingPlayer(transform.position); return player != null; }
+            { player = caveBounds != null ? caveBounds.NearestPlayer(transform.position) : PersistentWorld.Networking.NetworkGameWorld.Instance.NearestLivingPlayer(transform.position); return player != null; }
             if (player == null)
             {
                 GameObject playerObject = GameObject.FindGameObjectWithTag("Player");

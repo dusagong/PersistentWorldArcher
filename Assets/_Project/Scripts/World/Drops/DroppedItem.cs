@@ -125,7 +125,9 @@ namespace PersistentWorld.World
             }
             iconRoot.localPosition = new Vector3(0f, height, 0f);
 
-            int order = 1000 - Mathf.RoundToInt(transform.position.y * 100f);
+            bool cave = gameObject.scene.name == "CaveFloor1" || gameObject.scene.name == "CaveFloor2" ||
+                (NetworkGameWorld.Instance != null && GameAreas.IsDungeon(NetworkGameWorld.AreaAt(transform.position)));
+            int order = (cave ? 10000 : 1000) - Mathf.RoundToInt(transform.position.y * 100f);
             shadow.sortingOrder = order - 1;
             icon.sortingOrder = order;
             if (countRenderer != null) countRenderer.sortingOrder = order + 1;
