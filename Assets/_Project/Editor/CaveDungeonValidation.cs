@@ -256,7 +256,7 @@ namespace PersistentWorld.Editor
                 if (phase == 4)
                 {
                     Check(!floor.Active && !floor.Cleared && Enemies().Length == 0,"exit resets floor");
-                    Check(world.Parties.RoomParty(GameArea.CaveFloor1) == 0 && world.Parties.Members[ActorId].Area == GameArea.Town,"exit releases occupancy and returns actor");
+                    Check(world.Parties.RoomParty(GameArea.CaveFloor1) == 0 && world.Parties.Members[ActorId].Area == GameArea.Field2,"exit releases occupancy and returns actor to the entrance field");
                     Check(!Object.FindObjectsByType<DroppedItem>(FindObjectsSortMode.None).Any(d=>NetworkGameWorld.AreaAt(d.transform.position).IsDungeon()),"exit removes floor drops");
                     world.Actors.Remove(ActorId); world.Parties.Remove(ActorId); Object.Destroy(actor.gameObject);
                     Results.Add("PASS runtime StartRun size=" + size + " B/C/E/F counts, HP, fixed damage, clear before D, optional D counts, exit enemy/drop cleanup");

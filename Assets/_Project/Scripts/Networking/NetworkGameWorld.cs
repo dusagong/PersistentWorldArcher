@@ -36,6 +36,7 @@ namespace PersistentWorld.Networking
         public BossController CurrentBoss { get; private set; }
         // 늑대 보스방(두 번째 필드의 보스)
         public WolfBossController CurrentWolf { get; private set; }
+        private GameArea caveEntryArea = GameArea.Field2;
         private CaveDungeonFloor CaveFloor => maps != null && maps.Length > (int)GameArea.CaveFloor1 && maps[(int)GameArea.CaveFloor1] != null
             ? maps[(int)GameArea.CaveFloor1].GetComponentInChildren<CaveDungeonFloor>(true) : null;
         private CaveDungeonSecondFloor CaveSecondFloor => maps != null && maps.Length > (int)GameArea.CaveFloor2 && maps[(int)GameArea.CaveFloor2] != null
@@ -329,6 +330,7 @@ namespace PersistentWorld.Networking
                 if (floor == null || !floor.Ready) { Message(id, "동굴이 아직 준비되지 않았습니다."); return; }
                 SyncMembers();
                 if (!Parties.EnterDungeon(id, out ulong[] enteringCave, out string caveReason)) { Message(id, caveReason); return; }
+                caveEntryArea = sourceArea;
                 for (int i = 0; i < enteringCave.Length; i++)
                     Teleport(enteringCave[i], GameArea.CaveFloor1, mapSpawns[(int)GameArea.CaveFloor1] + Vector2.right * (.6f * i));
                 floor.StartRun((ulong)Parties.RoomParty(GameArea.CaveFloor1), enteringCave.Length);
@@ -337,7 +339,7 @@ namespace PersistentWorld.Networking
             }
             if (Parties.Members[id].Area.IsDungeon())
             {
-                if (portal.Destination == "CaveExit") EndCaveRun();
+                if (portal.Destination == "CaveExit") EndCaveRun(true);
                 else if (portal.Destination == "CaveNext")
                 {
                     if (Parties.Members[id].Area == GameArea.CaveFloor1)
@@ -418,11 +420,14 @@ namespace PersistentWorld.Networking
                 Message(moving[i], destination == GameArea.CaveFloor2 ? "동굴 2층에 입장했습니다." : "동굴 1층으로 돌아왔습니다.");
             }
         }
-        private void EndCaveRun()
+        private void EndCaveRun(bool returnToEntrance = false)
         {
             CaveFloor?.ResetRun();
             CaveSecondFloor?.ResetRun();
-            foreach (PartyMember member in Parties.Members.Values.Where(m => m.Area.IsDungeon()).ToArray()) ReturnToTown(member.Id);
+            foreach (PartyMember member in Parties.Members.Values.Where(m => m.Area.IsDungeon()).ToArray())
+                if (returnToEntrance && Actors.TryGetValue(member.Id, out var actor) && !actor.Health.IsDead)
+                    TravelTo(member.Id, GameArea.CaveFloor1, caveEntryArea);
+                else ReturnToTown(member.Id);
             ClearRoom(GameArea.CaveFloor1);
             if (maps != null && maps.Length > (int)GameArea.CaveFloor2 && maps[(int)GameArea.CaveFloor2] != null)
                 ClearRoom(GameArea.CaveFloor2);

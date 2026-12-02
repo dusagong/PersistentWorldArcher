@@ -18,6 +18,7 @@ namespace PersistentWorld.Editor
     public static class CaveFloorBuilder
     {
         public const float MapScale = .82f;
+        public static readonly Vector2 FieldEntrance = new(-16.5f, 9.5f);
         private const string Art = "Assets/_Project/Art/Caves/";
         private const string Tiles = "Assets/_Project/EnvironmentTiles/Caves/";
         private const string ScenePath = "Assets/_Project/Scenes/CaveFloor1.unity";
@@ -645,12 +646,22 @@ namespace PersistentWorld.Editor
             var existing=portals.FirstOrDefault(p=>p.Destination=="CaveFloor1");
             var reference=portals.FirstOrDefault(p=>p.Destination=="WolfArena")??portals.FirstOrDefault();
             if(reference==null)throw new InvalidOperationException("Field2 has no portal reference");
-            Vector2 position=(Vector2)reference.transform.position+new Vector2(-5,-4);
-            var candidates=new[]{position,position+Vector2.left*3,position+Vector2.down*2,position+Vector2.right*5};
+            Vector2 position=FieldEntrance;
             Physics2D.SyncTransforms();
-            foreach(var p in candidates)
-                if(!Physics2D.OverlapCircleAll(p,1.2f).Any(c=>c.GetComponentInParent<WorldObstacle>()!=null) &&
-                    !Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None).Any(r=>r.name.Contains("Tree") && r.bounds.Contains((Vector3)p+Vector3.up*.7f))){position=p;break;}
+            var walls=Object.FindObjectsByType<Collider2D>(FindObjectsSortMode.None)
+                .Where(c=>c.name.EndsWith(" Wall",StringComparison.Ordinal)&&c.GetComponentInParent<WorldObstacle>()!=null).ToArray();
+            if(walls.Length!=4) throw new InvalidOperationException("Expected the four Field2 movement boundary walls.");
+            float left=walls.OrderBy(c=>c.bounds.center.x).First().bounds.max.x;
+            float right=walls.OrderByDescending(c=>c.bounds.center.x).First().bounds.min.x;
+            float bottom=walls.OrderBy(c=>c.bounds.center.y).First().bounds.max.y;
+            float top=walls.OrderByDescending(c=>c.bounds.center.y).First().bounds.min.y;
+            if(position.x<left+.4f||position.x>right-.4f||position.y<bottom+.4f||position.y+1>top-.4f)
+                throw new InvalidOperationException("The Field2 dungeon entrance and arrival must be inside the movement boundary, not just on floor tiles.");
+            if(Physics2D.OverlapCircleAll(position,1.2f).Any(c=>!c.isTrigger&&c.GetComponentInParent<WorldObstacle>()!=null))
+                throw new InvalidOperationException("The authored Field2 dungeon entrance overlaps an obstacle.");
+            var gateArea=new Bounds((Vector3)position+Vector3.up*.5f,new Vector3(2,3,1));
+            if(Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None).Any(r=>r.name.Contains("Tree")&&r.bounds.Intersects(gateArea)))
+                throw new InvalidOperationException("The authored Field2 dungeon entrance or arrival is covered by a tree.");
             var portal=existing!=null?existing:Object.Instantiate(reference);portal.name="Cave Floor One Entrance";portal.transform.position=position;
             portal.Configure("CaveFloor1","동굴 던전 1층 입장 · F");
             EditorSceneManager.MarkSceneDirty(field);EditorSceneManager.SaveScene(field);

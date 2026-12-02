@@ -288,6 +288,11 @@ namespace PersistentWorld.Editor
                 Portal(world,leader,GameArea.CaveFloor2,"CavePrevious");yield return null;
                 Portal(world,leader,GameArea.CaveFloor1,"CaveExit");yield return null;
                 Check(!first.Active&&!second.Active&&Living(second).Length==0&&world.Parties.RoomParty(GameArea.CaveFloor1)==0,"exit cleans occupied floors");
+                foreach(var returned in world.Actors)
+                    Check(world.Parties.Members[returned.Key].Area==GameArea.Field2&&
+                        Vector2.Distance(returned.Value.transform.position,(Vector2)world.maps[(int)GameArea.Field2]
+                            .GetComponentsInChildren<ScenePortal>(true).Single(p=>p.Destination=="CaveFloor1").transform.position+Vector2.up)<.01f,
+                        "normal exit returns every living member above the original field gate");
                 foreach(ulong id in world.Actors.Keys.ToArray())
                 {var actor=world.Actors[id];world.Actors.Remove(id);world.Parties.Remove(id);Object.Destroy(actor.gameObject);}
                 Results.Add("PASS size="+size+" pre-spawn totals 1F="+firstTotal+" 2F ordinary="+ordinary+"; same-type HP/fixed damage, no kill gates or waves, occupied rear routes, return/cleanup");
