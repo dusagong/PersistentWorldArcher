@@ -385,6 +385,7 @@ namespace PersistentWorld.Networking
                 return;
             }
             if (!manager.IsServer) return;
+            Perf.Tick();
             QuestTick();
             if (Time.unscaledTime >= nextSave)
             {
@@ -411,14 +412,23 @@ namespace PersistentWorld.Networking
             recentHits.RemoveAll(hit => Time.unscaledTimeAsDouble - hit.time > 1);
             // 늑대 이펙트는 아주 잦아서 짧게만 들고 있는다 (화면 정보는 0.1초마다 빠짐없이 가므로 충분하다)
             recentEffects.RemoveAll(effect => Time.unscaledTimeAsDouble - effect.time > (effect.kind == EffectFrame.WolfFx ? .5 : 1));
+            Perf.BeginSend();
+            long found = ServerPerf.Now;
             var renderers = FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
             var lineRenderers = FindObjectsByType<LineRenderer>(FindObjectsSortMode.None);
+            Perf.Find(found);
             var frames = new GameFrame[maps.Length];
             foreach (ulong recipient in Actors.Keys)
             {
                 if (!manager.ConnectedClients.ContainsKey(recipient)) continue;
                 int area = (int)Parties.Members[recipient].Area;
-                GameFrame frame = frames[area] ??= Capture((GameArea)area, renderers, lineRenderers);
+                if (frames[area] == null)
+                {
+                    long captured = ServerPerf.Now;
+                    frames[area] = Capture((GameArea)area, renderers, lineRenderers);
+                    Perf.Capture(captured, frames[area]);
+                }
+                GameFrame frame = frames[area];
                 frame.message = messageTimes.TryGetValue(recipient, out float until) && until > Time.unscaledTime ? messages[recipient] : "";
                 frame.inviteRemaining = 0;
                 frame.inviter = ulong.MaxValue;
@@ -440,12 +450,18 @@ namespace PersistentWorld.Networking
                     frame.inviterName = Parties.Members[invitation.From].Name;
                     frame.inviteRemaining = (float)(invitation.Expires - Time.unscaledTime);
                 }
-                byte[] data = Compress(JsonUtility.ToJson(frame));
+                long serialized = ServerPerf.Now;
+                string json = JsonUtility.ToJson(frame);
+                Perf.Json(serialized, json.Length);
+                long compressed = ServerPerf.Now;
+                byte[] data = Compress(json);
+                Perf.Gzip(compressed, data.Length);
                 if (data.Length > 100000) { Debug.LogWarning("Game frame exceeded bandwidth limit."); continue; }
                 using FastBufferWriter writer = new FastBufferWriter(data.Length + 4, Allocator.Temp);
                 writer.WriteValueSafe(data.Length); writer.WriteBytesSafe(data);
                 manager.CustomMessagingManager.SendNamedMessage("GameFrame", recipient, writer, NetworkDelivery.ReliableFragmentedSequenced);
             }
+            Perf.EndSend(Actors.Count);
         }
         private void ResetBoss()
         {
@@ -593,7 +609,9 @@ namespace PersistentWorld.Networking
             try
             {
                 GameFrame previous = Frame;
+                long decodeStart = ClientPerf.Now;
                 Frame = JsonUtility.FromJson<GameFrame>(Decompress(data));
+                ClientStats.Received(decodeStart, size, Frame.time);
                 foreach (PlayerFrame player in Frame.players)
                 {
                     PlayerFrame old = previous?.players?.FirstOrDefault(p => p.id == player.id && p.area == player.area && p.hp > 0);
@@ -688,6 +706,7 @@ namespace PersistentWorld.Networking
         {
             if (view == null || Local is not PlayerFrame local) return;
             float blend = 1 - Mathf.Exp(-20 * Time.unscaledDeltaTime);
+            ClientStats.Rendered(view.RenderTime > Frame.time + .0005);
             view.Animate(blend);
             WolfPuppet.Animate(view);
             // 늑대 이펙트: 그림이 보간되어 그려지는 서버 시각(0.1초 전)에 이르면 재생한다 (너무 밀리면 바로)
