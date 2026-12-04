@@ -29,6 +29,7 @@ namespace PersistentWorld.Networking
             public long[] potionReadyTicks;
             public TutorialQuestState quests;
             public bool starterSuppliesGiven;
+            public long[] pendingBossMaterials;
         }
 
         private sealed class Character
@@ -44,6 +45,7 @@ namespace PersistentWorld.Networking
             public SkillLoadout.OnlineState Skills;
             public TutorialQuestState Quests = new TutorialQuestState();
             public bool StarterSuppliesGiven;
+            public readonly long[] PendingBossMaterials = new long[3];
             public readonly string[] PotionSlots = new string[2];
             public readonly long[] PotionReadyTicks = new long[2];
             public float PotionRemaining(int slot) =>
@@ -156,6 +158,9 @@ namespace PersistentWorld.Networking
                     character.Quests = save.quests ?? new TutorialQuestState();
                     character.StarterSuppliesGiven = save.starterSuppliesGiven;
                     character.Name = save.name;
+                    if (save.pendingBossMaterials != null)
+                        for (int i = 0; i < character.PendingBossMaterials.Length && i < save.pendingBossMaterials.Length; i++)
+                            character.PendingBossMaterials[i] = Math.Max(0, save.pendingBossMaterials[i]);
                     for (int slot = 0; slot < character.PotionSlots.Length; slot++)
                     {
                         if (save.potionSlots != null && slot < save.potionSlots.Length && IsPotion(save.potionSlots[slot]))
@@ -215,7 +220,8 @@ namespace PersistentWorld.Networking
         {
             if (character.Demo || !character.Dirty) return true;
             var save = new CharacterSave { name = character.Name, skills = character.Skills, inventories = new string[3],
-                potionSlots = character.PotionSlots, potionReadyTicks = character.PotionReadyTicks, quests = character.Quests, starterSuppliesGiven = character.StarterSuppliesGiven };
+                potionSlots = character.PotionSlots, potionReadyTicks = character.PotionReadyTicks, quests = character.Quests, starterSuppliesGiven = character.StarterSuppliesGiven,
+                pendingBossMaterials = character.PendingBossMaterials };
             for (int i = 0; i < save.inventories.Length; i++)
                 if (character.Inventories[i] != null) save.inventories[i] = InventorySaveStore.Encode(character.Inventories[i]);
             if (!InventorySaveStore.TryWrite(character.Path, JsonUtility.ToJson(save), out string error))
@@ -243,7 +249,11 @@ namespace PersistentWorld.Networking
             var expired = new List<string>();
             foreach (var demo in demoSaves) if (demo.Value.Expires <= Time.unscaledTimeAsDouble) expired.Add(demo.Key);
             foreach (string key in expired) demoSaves.Remove(key);
-            foreach (Character character in characters.Values) SaveCharacter(character);
+            foreach (Character character in characters.Values)
+            {
+                DeliverBossMaterials(character);
+                SaveCharacter(character);
+            }
             if (pendingSaves.Count == 0) return;
             var saved = new List<string>();
             foreach (var pending in pendingSaves)
@@ -329,12 +339,36 @@ namespace PersistentWorld.Networking
         private bool NearSmith(ulong id, ArcherController actor, float radius) =>
             Parties.Members[id].Area == GameArea.Town && Vector2.Distance(actor.transform.position, onlineBlacksmith.transform.position) <= radius;
 
+        // Pending rewards stay with the rewarded class inventory and are saved with it atomically.
+        private static void DeliverBossMaterials(Character character)
+        {
+            for (int i = 0; i < character.PendingBossMaterials.Length; i++)
+            {
+                if (character.PendingBossMaterials[i] <= 0) continue;
+                Inventory inventory = character.For((CharacterClass)i).Inventory;
+                int low = 0, high = (int)Math.Min(character.PendingBossMaterials[i],
+                    int.MaxValue - (long)inventory.GetCount(ItemCatalog.MaterialThree));
+                while (low < high)
+                {
+                    int middle = low + (int)(((long)high - low + 1) / 2);
+                    if (inventory.CanExchange(Array.Empty<ItemAmount>(), new[] { new ItemAmount(ItemCatalog.MaterialThree, middle) }, out _)) low = middle;
+                    else high = middle - 1;
+                }
+                if (low > 0 && inventory.AddItem(ItemCatalog.MaterialThree, low))
+                {
+                    character.PendingBossMaterials[i] -= low;
+                    character.Dirty = true;
+                }
+            }
+        }
+
+        private void AwardCaveBoss(Health defeated) => Award(GameArea.CaveFloor3);
         private void AwardBoss(Health defeated) => Award(GameArea.BossArena);
         private void AwardWolf(Health defeated) => Award(GameArea.WolfArena);
 
         private void Award(GameArea room)
         {
-            CreateVictoryPortal(room);
+            if (room != GameArea.CaveFloor3) CreateVictoryPortal(room);
             // 딜량표: 보스방에 있던 파티원 전원을 넣는다 (피해를 못 줬어도)
             int party = Parties.RoomParty(room);
             var fighters = Parties.Group(party).Where(m => m.Area == room && Actors.ContainsKey(m.Id)).ToArray();
@@ -343,7 +377,9 @@ namespace PersistentWorld.Networking
                 ulong client = actor.GetComponent<NetworkActorContext>()?.ClientId ?? 0;
                 return (client, Parties.Members.TryGetValue(client, out PartyMember who) ? who.Name : "?");
             };
-            BossResultFrame result = room == GameArea.WolfArena
+            BossResultFrame result = room == GameArea.CaveFloor3
+                ? CaveBossRoom?.boss?.BuildResult(identify, fighters.Select(m => Actors[m.Id]))
+                : room == GameArea.WolfArena
                 ? CurrentWolf?.BuildResult(identify, fighters.Select(m => Actors[m.Id]))
                 : CurrentBoss?.BuildResult(identify, fighters.Select(m => Actors[m.Id]));
             if (result != null)
@@ -351,10 +387,24 @@ namespace PersistentWorld.Networking
                 bossResult = result;
                 bossResultArea = room;
                 bossResult.sequence = ++bossResultSequence;
+                if (room == GameArea.CaveFloor3) bossResult.showAt = Time.unscaledTimeAsDouble + AbyssBossController.DeathDuration;
             }
             foreach (PartyMember member in Parties.Group(party))
             {
                 if (member.Area != room || !Actors.TryGetValue(member.Id, out ArcherController actor)) continue;
+                if (room == GameArea.CaveFloor3)
+                {
+                    if (!characters.TryGetValue(member.Id, out Character character)) continue; // Memory-only local play has no persistent character.
+                    int selected = (int)actor.Loadout.Class;
+                    character.PendingBossMaterials[selected]++;
+                    character.Dirty = true;
+                    DeliverBossMaterials(character);
+                    SaveCharacter(character);
+                    Message(member.Id, character.PendingBossMaterials[selected] > 0
+                        ? "재료 3 보상 1개가 보관되었습니다. 인벤토리 공간이 생기면 자동 지급됩니다."
+                        : "재료 3을 1개 획득했습니다.");
+                    continue;
+                }
                 if (actor.Loadout.BossLearned || actor.Loadout.BossSkillBooks > 0) continue;
                 actor.Loadout.AddBossSkillBook();
                 SaveCharacter(characters[member.Id]);

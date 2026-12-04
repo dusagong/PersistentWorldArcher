@@ -45,6 +45,7 @@ namespace PersistentWorld.Items
     {
         public const string MaterialOne = "material_1";
         public const string MaterialTwo = "material_2";
+        public const string MaterialThree = "material_3";
         public const string FieldSet = "field_set";
         private static readonly List<ItemDefinition> items = new List<ItemDefinition>
         {
@@ -60,6 +61,7 @@ namespace PersistentWorld.Items
             Gear("grimoire", "마도서", "07_Heal", EquipmentSlot.Weapon, PlayerClass.Healer, 2),
             new ItemDefinition(MaterialOne, "재료 1", ItemCategory.Material, "Items/Materials/material1"),
             new ItemDefinition(MaterialTwo, "재료 2", ItemCategory.Material, "Items/Materials/material12png"),
+            new ItemDefinition(MaterialThree, "재료 3", ItemCategory.Material, "Items/Materials/material3"),
             new ItemDefinition("health_potion", "HP 회복약", ItemCategory.Consumable, "Items/Consumables/Health"),
             new ItemDefinition("mana_potion", "MP 회복약", ItemCategory.Consumable, "Items/Consumables/Mana")
         };

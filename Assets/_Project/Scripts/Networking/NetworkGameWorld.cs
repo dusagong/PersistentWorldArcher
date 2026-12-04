@@ -41,9 +41,12 @@ namespace PersistentWorld.Networking
             ? maps[(int)GameArea.CaveFloor1].GetComponentInChildren<CaveDungeonFloor>(true) : null;
         private CaveDungeonSecondFloor CaveSecondFloor => maps != null && maps.Length > (int)GameArea.CaveFloor2 && maps[(int)GameArea.CaveFloor2] != null
             ? maps[(int)GameArea.CaveFloor2].GetComponentInChildren<CaveDungeonSecondFloor>(true) : null;
+        private CaveDungeonBossRoom CaveBossRoom => maps != null && maps.Length > (int)GameArea.CaveFloor3 && maps[(int)GameArea.CaveFloor3] != null
+            ? maps[(int)GameArea.CaveFloor3].GetComponentInChildren<CaveDungeonBossRoom>(true) : null;
         public bool BattleActiveIn(GameArea area) => area.IsDungeon()
             ? Parties.RoomParty(GameArea.CaveFloor1) != 0 && (area == GameArea.CaveFloor1
-                ? CaveFloor != null && CaveFloor.Active : CaveSecondFloor != null && CaveSecondFloor.Active)
+                ? CaveFloor != null && CaveFloor.Active : area == GameArea.CaveFloor2
+                ? CaveSecondFloor != null && CaveSecondFloor.Active : CaveBossRoom != null && CaveBossRoom.Active && !CaveBossRoom.Cleared)
             : area == GameArea.WolfArena
             ? Parties.RoomParty(GameArea.WolfArena) != 0 && CurrentWolf != null && !CurrentWolf.GetComponent<Health>().IsDead
             : BossBattleActive;
@@ -121,7 +124,7 @@ namespace PersistentWorld.Networking
         private int previousBossParty;
         private int viewedArea = -1;
         public static Vector2 Origin(GameArea area) => Vector2.right * ((int)area * 1000);
-        public static GameArea AreaAt(Vector2 position) => (GameArea)Mathf.Clamp(Mathf.RoundToInt(position.x / 1000), 0, (int)GameArea.CaveFloor2);
+        public static GameArea AreaAt(Vector2 position) => (GameArea)Mathf.Clamp(Mathf.RoundToInt(position.x / 1000), 0, (int)GameArea.CaveFloor3);
         public static bool SameArea(Vector2 a, Vector2 b) => Instance == null || AreaAt(a) == AreaAt(b);
 
         private void Awake()
@@ -169,10 +172,11 @@ namespace PersistentWorld.Networking
             StartQuests();
             CurrentBoss.GetComponent<Health>().Died += AwardBoss;
             if (CurrentWolf != null) CurrentWolf.GetComponent<Health>().Died += AwardWolf;
+            if (CaveBossRoom != null) CaveBossRoom.Defeated += AwardCaveBoss;
             foreach (ServerWorldEntity entity in FindObjectsByType<ServerWorldEntity>(FindObjectsSortMode.None))
             {
                 if (entity.area == GameArea.Field || entity.area == GameArea.Field2) PrepareFieldEnemy(entity);
-                if (!entity.area.IsBoss()) entity.SetSimulation(true);
+                if (!entity.area.IsBoss() && entity.area != GameArea.CaveFloor3) entity.SetSimulation(true);
             }
         }
         private void ClientConnected(ulong id)
@@ -344,10 +348,18 @@ namespace PersistentWorld.Networking
                 {
                     if (Parties.Members[id].Area == GameArea.CaveFloor1)
                         ChangeCaveFloor(id, GameArea.CaveFloor2);
-                    else Message(id, "3층 준비 중입니다.");
+                    else if (Parties.Members[id].Area == GameArea.CaveFloor2)
+                        ChangeCaveFloor(id, GameArea.CaveFloor3);
                 }
-                else if (portal.Destination == "CavePrevious" && Parties.Members[id].Area == GameArea.CaveFloor2)
-                    ChangeCaveFloor(id, GameArea.CaveFloor1);
+                else if (portal.Destination == "CavePrevious")
+                {
+                    if (sourceArea == GameArea.CaveFloor2) ChangeCaveFloor(id, GameArea.CaveFloor1);
+                    else if (sourceArea == GameArea.CaveFloor3)
+                    {
+                        if (CaveBossRoom != null && CaveBossRoom.Cleared) EndCaveRun(true);
+                        else ChangeCaveFloor(id, GameArea.CaveFloor2);
+                    }
+                }
                 return;
             }
             if (portal.Destination == "BossArena" || portal.Destination == "WolfArena")
@@ -397,8 +409,9 @@ namespace PersistentWorld.Networking
             if (!Parties.CanChangeDungeonFloor(id, source, out ulong[] moving, out string reason)) { Message(id, reason); return; }
             if (moving.Any(member => !Actors.ContainsKey(member))) { Message(id, "파티원 연결을 확인해주세요."); return; }
             Vector2 spawn;
-            if (destination == GameArea.CaveFloor2)
+            if (source == GameArea.CaveFloor1 && destination == GameArea.CaveFloor2)
             {
+                // Existing floors intentionally have no kill gate.
                 if (CaveFloor == null || !CaveFloor.Active || CaveSecondFloor == null || !CaveSecondFloor.Ready ||
                     mapSpawns == null || mapSpawns.Length <= (int)destination)
                 { Message(id, "동굴 2층이 아직 준비되지 않았습니다."); return; }
@@ -406,24 +419,48 @@ namespace PersistentWorld.Networking
                 if (!CaveSecondFloor.Active)
                     CaveSecondFloor.StartRun((ulong)Parties.RoomParty(GameArea.CaveFloor1), CaveFloor.PartySize);
             }
-            else
+            else if (source == GameArea.CaveFloor2 && destination == GameArea.CaveFloor3)
             {
-                ScenePortal previous = FindObjectsByType<ScenePortal>(FindObjectsSortMode.None)
-                    .FirstOrDefault(p => p.Destination == "CaveNext" && AreaAt(p.transform.position) == GameArea.CaveFloor1);
-                if (previous == null || CaveFloor == null || !CaveFloor.Active)
+                if (CaveFloor == null || !CaveFloor.Active || CaveSecondFloor == null || !CaveSecondFloor.Active ||
+                    CaveBossRoom == null || !CaveBossRoom.Ready || mapSpawns == null || mapSpawns.Length <= (int)destination)
+                { Message(id, "동굴 3층이 아직 준비되지 않았습니다."); return; }
+                spawn = mapSpawns[(int)destination];
+                if (!CaveBossRoom.Active)
+                {
+                    if (bossResultArea == GameArea.CaveFloor3) bossResult = null;
+                    CaveBossRoom.StartRun((ulong)Parties.RoomParty(GameArea.CaveFloor1), CaveFloor.PartySize);
+                }
+                if (!CaveBossRoom.Active) { Message(id, "보스전을 시작하지 못했습니다."); return; }
+            }
+            else if ((source == GameArea.CaveFloor2 && destination == GameArea.CaveFloor1) ||
+                     (source == GameArea.CaveFloor3 && destination == GameArea.CaveFloor2))
+            {
+                ScenePortal previous = maps[(int)destination].GetComponentsInChildren<ScenePortal>(true)
+                    .FirstOrDefault(p => p.Destination == "CaveNext");
+                if (previous == null || CaveFloor == null || !CaveFloor.Active ||
+                    (destination == GameArea.CaveFloor2 && (CaveSecondFloor == null || !CaveSecondFloor.Active)))
                 { Message(id, "이전 층 출구가 아직 준비되지 않았습니다."); return; }
                 spawn = (Vector2)previous.transform.position - Origin(destination) + Vector2.down;
+                if (source == GameArea.CaveFloor3)
+                {
+                    CaveBossRoom?.ResetRun();
+                    if (bossResultArea == GameArea.CaveFloor3) bossResult = null;
+                    ClearRoom(GameArea.CaveFloor3);
+                }
             }
+            else return;
             for (int i = 0; i < moving.Length; i++)
             {
                 Teleport(moving[i], destination, spawn + Vector2.right * (.6f * i));
-                Message(moving[i], destination == GameArea.CaveFloor2 ? "동굴 2층에 입장했습니다." : "동굴 1층으로 돌아왔습니다.");
+                Message(moving[i], $"동굴 {(int)destination - (int)GameArea.CaveFloor1 + 1}층으로 이동했습니다.");
             }
         }
         private void EndCaveRun(bool returnToEntrance = false)
         {
             CaveFloor?.ResetRun();
             CaveSecondFloor?.ResetRun();
+            CaveBossRoom?.ResetRun();
+            if (bossResultArea == GameArea.CaveFloor3) bossResult = null;
             foreach (PartyMember member in Parties.Members.Values.Where(m => m.Area.IsDungeon()).ToArray())
                 if (returnToEntrance && Actors.TryGetValue(member.Id, out var actor) && !actor.Health.IsDead)
                     TravelTo(member.Id, GameArea.CaveFloor1, caveEntryArea);
@@ -431,6 +468,8 @@ namespace PersistentWorld.Networking
             ClearRoom(GameArea.CaveFloor1);
             if (maps != null && maps.Length > (int)GameArea.CaveFloor2 && maps[(int)GameArea.CaveFloor2] != null)
                 ClearRoom(GameArea.CaveFloor2);
+            if (maps != null && maps.Length > (int)GameArea.CaveFloor3 && maps[(int)GameArea.CaveFloor3] != null)
+                ClearRoom(GameArea.CaveFloor3);
         }
         public void Teleport(ulong id, GameArea area, Vector2 local)
         {
@@ -455,6 +494,7 @@ namespace PersistentWorld.Networking
                 viewedArea = -1;
                 view?.Clear();
                 WolfPuppet.Remove();
+                AbyssBossPuppet.Remove();
                 pendingWolfFx.Clear();
                 ApplyInventory(null);
                 clientSmithRequest = 0;
@@ -481,7 +521,7 @@ namespace PersistentWorld.Networking
                 PartyMember[] caveMembers = Parties.Group(caveParty).Where(m => m.Area.IsDungeon()).ToArray();
                 if (caveMembers.Length == 0 || caveMembers.All(m => !m.Alive)) EndCaveRun();
             }
-            else if ((CaveFloor != null && CaveFloor.Active) || (CaveSecondFloor != null && CaveSecondFloor.Active)) EndCaveRun();
+            else if ((CaveFloor != null && CaveFloor.Active) || (CaveSecondFloor != null && CaveSecondFloor.Active) || (CaveBossRoom != null && CaveBossRoom.Active)) EndCaveRun();
             // 보스방마다: 들어간 파티가 전멸하면 마을로
             TickBattleTravel();
             if (previousBossParty != 0 && Parties.BossParty == 0) ResetBoss();
@@ -569,7 +609,8 @@ namespace PersistentWorld.Networking
             List<SpriteFrame> visuals = new List<SpriteFrame>();
             foreach (SpriteRenderer renderer in renderers)
             {
-                if (!renderer.enabled || renderer.sprite == null || renderer.name == "Hit Flash" || scenery.Contains(renderer) || AreaAt(renderer.transform.position) != area || renderer.GetComponent<NetworkSandboxPlayer>() != null) continue;
+                bool abyssAnchor = area == GameArea.CaveFloor3 && renderer.GetComponent<AbyssBossController>() != null && CaveBossRoom != null && CaveBossRoom.Active;
+                if ((!renderer.enabled && !abyssAnchor) || renderer.sprite == null || renderer.name == "Hit Flash" || scenery.Contains(renderer) || AreaAt(renderer.transform.position) != area || renderer.GetComponent<NetworkSandboxPlayer>() != null) continue;
                 Sprite sprite = renderer.sprite;
                 int texture = -1;
                 if (renderer.GetComponent<WolfBossController>() != null) texture = -8; // 늑대 몸: 위치만 보낸다 (그림은 클라이언트 인형이)
@@ -626,16 +667,18 @@ namespace PersistentWorld.Networking
                     bossLearned = actor.Loadout.BossLearned, books = actor.Loadout.BossSkillBooks };
             }).ToArray();
             bool wolfRoom = area == GameArea.WolfArena;
-            Health bossHealth = wolfRoom ? (CurrentWolf != null ? CurrentWolf.GetComponent<Health>() : null) : (CurrentBoss != null ? CurrentBoss.GetComponent<Health>() : null);
+            bool caveBoss = area == GameArea.CaveFloor3;
+            Health bossHealth = caveBoss ? (CaveBossRoom != null && CaveBossRoom.boss != null ? CaveBossRoom.boss.Health : null) : wolfRoom ? (CurrentWolf != null ? CurrentWolf.GetComponent<Health>() : null) : (CurrentBoss != null ? CurrentBoss.GetComponent<Health>() : null);
             int bossHp = bossHealth != null ? bossHealth.Current : 0, bossMax = bossHealth != null ? bossHealth.Maximum : 0;
             if (wolfRoom && CurrentWolf != null) CurrentWolf.BarValues(out bossHp, out bossMax); // 늑대는 페이즈마다 한 줄
             GameFrame frame = new GameFrame { time = Time.unscaledTimeAsDouble,
                 hits = recentHits.Where(hit => AreaAt(hit.position) == area).ToArray(),
                 effects = recentEffects.Where(effect => AreaAt(effect.position) == area).ToArray(),
                 players = players, sprites = visuals.ToArray(), lines = lines.ToArray(),
-                bossParty = wolfRoom ? Parties.RoomParty(GameArea.WolfArena) : Parties.BossParty, validationStage = ValidationStage,
+                bossParty = caveBoss ? Parties.RoomParty(GameArea.CaveFloor3) : wolfRoom ? Parties.RoomParty(GameArea.WolfArena) : Parties.BossParty, validationStage = ValidationStage,
                 bossHp = bossHp, bossMax = bossMax,
-                bossPhaseTwo = wolfRoom ? CurrentWolf != null && CurrentWolf.IsPhaseTwo : CurrentBoss != null && CurrentBoss.IsPhaseTwo };
+                bossPhaseTwo = !caveBoss && (wolfRoom ? CurrentWolf != null && CurrentWolf.IsPhaseTwo : CurrentBoss != null && CurrentBoss.IsPhaseTwo),
+                bossTitle = caveBoss ? "심연의 감시자" : "보스" };
             if (area == GameArea.BossArena)
                 frame.bossNotice = FindObjectsByType<TextMesh>(FindObjectsSortMode.None).FirstOrDefault(t => t.text.Contains("즉사기") && SameArea(t.transform.position, Origin(area)))?.text;
             if (wolfRoom)
@@ -643,6 +686,7 @@ namespace PersistentWorld.Networking
                 frame.bossNotice = WolfWipeBanner.Current;
                 frame.wolf = WolfSnapshot();
             }
+            if (caveBoss) { frame.abyss = AbyssSnapshot(); frame.bossNotice = CaveBossRoom?.boss?.Notice; }
             return frame;
         }
         // 클라이언트: 그 번호 사람이 화면에 그려지는 위치 (같은 구역에 없으면 null)
@@ -666,6 +710,20 @@ namespace PersistentWorld.Networking
                 visual = body.GetInstanceID(), clip = art.CurrentClip, clipStart = Time.unscaledTimeAsDouble - art.ClipElapsed,
                 right = art.LookingRight, alive = !CurrentWolf.GetComponent<Health>().IsDead, lift = art.Lift,
                 shapeX = shape.x, shapeY = shape.y, shapeSpeed = art.ShapeSpeed, red = WolfRed.Amount, scale = art.BaseScale, sortBias = art.SortBias
+            };
+        }
+        private AbyssFrame AbyssSnapshot()
+        {
+            AbyssBossController controller = CaveBossRoom != null ? CaveBossRoom.boss : null;
+            if (controller == null || !CaveBossRoom.Active) return null;
+            AbyssBossAnimator art = controller.GetComponent<AbyssBossAnimator>();
+            SpriteRenderer body = controller.GetComponent<SpriteRenderer>();
+            if (art == null || body == null || body.sprite == null) return null;
+            return new AbyssFrame
+            {
+                visual = body.GetInstanceID(), visible = art.Visibility, sheet = art.Sheet,
+                first = art.First, last = art.Last, duration = art.Duration, loop = art.Loop, flip = art.Flip,
+                clipStart = Time.unscaledTimeAsDouble - art.Elapsed
             };
         }
         private void Receive(ulong sender, FastBufferReader reader)
@@ -697,6 +755,7 @@ namespace PersistentWorld.Networking
                     viewedArea = local.area;
                     view.Clear();
                     WolfPuppet.Remove();
+                    AbyssBossPuppet.Remove();
                     pendingWolfFx.Clear();
                     ClearBossWarnings();
                     gameCamera.transform.position = CameraTarget(local);
@@ -709,9 +768,12 @@ namespace PersistentWorld.Networking
                         PersistentWorld.World.BossIntro.Show(bossInfo.DisplayName, bossInfo.DisplayTitle, bossInfo.Portrait);
                     if (viewedArea == (int)GameArea.WolfArena && wolfPrefab != null && wolfPrefab.GetComponent<WolfBossController>() is WolfBossController wolfInfo)
                         PersistentWorld.World.BossIntro.Show(wolfInfo.DisplayName, wolfInfo.DisplayTitle, wolfInfo.Portrait);
+                    if (viewedArea == (int)GameArea.CaveFloor3 && CaveBossRoom?.boss is AbyssBossController abyssInfo)
+                        PersistentWorld.World.BossIntro.Show(abyssInfo.DisplayName, abyssInfo.DisplayTitle, abyssInfo.Portrait);
                 }
                 view.Apply(Frame);
                 WolfPuppet.Sync(Frame, viewedArea == (int)GameArea.WolfArena, maps[(int)GameArea.WolfArena]);
+                AbyssBossPuppet.Sync(Frame, viewedArea == (int)GameArea.CaveFloor3);
                 PlayerFrame oldLocal = previous?.players?.FirstOrDefault(p => p.id == local.id);
                 if (oldLocal != null && oldLocal.area == local.area)
                 {
@@ -727,7 +789,7 @@ namespace PersistentWorld.Networking
                     if (hit.sequence <= lastHit) continue;
                     lastHit = hit.sequence;
                     DamageNumber.Spawn(hit.position, hit.amount.ToString(), hit.player ? new Color(1, .5f, .4f) : Color.white);
-                    if (!WolfPuppet.Flash(hit.visual)) view.Flash(hit.visual);
+                    if (!WolfPuppet.Flash(hit.visual) && !AbyssBossPuppet.Flash(hit.visual)) view.Flash(hit.visual);
                     if (!hit.player) view.React(hit.visual, NearestPlayerPosition(hit.position));
                     GameAudio.Hit(hit.player);
                 }
@@ -774,6 +836,7 @@ namespace PersistentWorld.Networking
             float blend = 1 - Mathf.Exp(-20 * Time.unscaledDeltaTime);
             view.Animate(blend);
             WolfPuppet.Animate(view);
+            AbyssBossPuppet.Animate(view);
             // 늑대 이펙트: 그림이 보간되어 그려지는 서버 시각(0.1초 전)에 이르면 재생한다 (너무 밀리면 바로)
             if (pendingWolfFx.Count > 0)
             {
@@ -811,10 +874,12 @@ namespace PersistentWorld.Networking
         private void OnDestroy()
         {
             StopQuests();
+            if (CaveBossRoom != null) CaveBossRoom.Defeated -= AwardCaveBoss;
             if (Instance == this) Instance = null;
             Health.DamageApplied -= RecordHit;
             if (manager != null) { manager.OnServerStarted -= ServerStarted; manager.OnClientConnectedCallback -= ClientConnected; }
             view?.Clear();
+            AbyssBossPuppet.Remove();
         }
 
         private void RecordHit(Health target, int amount)

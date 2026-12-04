@@ -84,7 +84,7 @@ namespace PersistentWorld.Networking
                 samples.Add((frame.time, data));
                 if (samples.Count > 8) samples.RemoveAt(0);
                 visual.transform.localScale = data.scale;
-                visual.enabled = true;
+                visual.enabled = frame.abyss == null || data.id != frame.abyss.visual;
             }
             if (frame.players != null)
                 foreach (PlayerFrame player in frame.players)
@@ -119,7 +119,7 @@ namespace PersistentWorld.Networking
             foreach (var pair in lines) if (!visible.Contains(pair.Key)) pair.Value.enabled = false;
             // Remove retired objects instead of retaining an unbounded history of projectiles/effects.
             retired.Clear();
-            foreach (var pair in actors) if (!pair.Value.enabled) retired.Add(pair.Key);
+            foreach (var pair in actors) if (!pair.Value.enabled && (frame.abyss == null || pair.Key != frame.abyss.visual)) retired.Add(pair.Key);
             foreach (int id in retired) { Object.Destroy(actors[id].gameObject); actors.Remove(id); targets.Remove(id); history.Remove(id); flashes.Remove(id); born.Remove(id); characterPoses.Remove(id); reactions.Remove(id); }
             retired.Clear();
             foreach (var pair in lines) if (!pair.Value.enabled) retired.Add(pair.Key);

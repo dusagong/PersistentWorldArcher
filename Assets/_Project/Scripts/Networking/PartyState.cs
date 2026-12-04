@@ -5,14 +5,14 @@ using System.Linq;
 namespace PersistentWorld.Networking
 {
     // 순서를 바꾸지 않는다 (구역 번호가 좌표·통신에 쓰인다). 새 구역은 끝에 붙인다.
-    public enum GameArea { Town, Field, BossArena, Field2, Tutorial, WolfArena, CaveFloor1, CaveFloor2 }
+    public enum GameArea { Town, Field, BossArena, Field2, Tutorial, WolfArena, CaveFloor1, CaveFloor2, CaveFloor3 }
     public static class GameAreas
     {
         // 보스방: 골렘방(BossArena)과 늑대방(WolfArena). 방마다 한 파티만 들어간다.
         public static readonly GameArea[] BossRooms = { GameArea.BossArena, GameArea.WolfArena };
         public static bool IsBoss(this GameArea area) => area == GameArea.BossArena || area == GameArea.WolfArena;
         public static bool IsBoss(int area) => ((GameArea)area).IsBoss();
-        public static bool IsDungeon(this GameArea area) => area == GameArea.CaveFloor1 || area == GameArea.CaveFloor2;
+        public static bool IsDungeon(this GameArea area) => area == GameArea.CaveFloor1 || area == GameArea.CaveFloor2 || area == GameArea.CaveFloor3;
         public static bool IsPartyRoom(this GameArea area) => area.IsBoss() || area.IsDungeon();
     }
     public sealed class PartyMember

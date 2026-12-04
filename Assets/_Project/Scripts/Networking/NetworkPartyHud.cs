@@ -70,7 +70,7 @@ namespace PersistentWorld.Networking
             if (DismissContextForInput(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), keyboardPressed, Input.GetKeyDown(KeyCode.Escape))) return;
             if (ItemWindows.BlocksGameplay) return;
             BossResultFrame incoming = world.Frame?.bossResult;
-            if (incoming != null && incoming.sequence > 0 && incoming.sequence != shownResult)
+            if (incoming != null && incoming.sequence > 0 && incoming.sequence != shownResult && world.Frame.time >= incoming.showAt)
             {
                 shownResult = incoming.sequence; result = incoming; resultOpenedAt = Time.unscaledTime;
                 if (menu) Send(PartyCommand.Menu, first: 0);
@@ -155,16 +155,16 @@ namespace PersistentWorld.Networking
                 GUILayout.EndArea();
             }
             if (!string.IsNullOrEmpty(world.Frame.message)) DrawNotice(world.Frame.message, 18, 600, RpgGuiTheme.Gold);
-            if (GameAreas.IsBoss(me.area) && world.Frame.bossMax > 0)
+            if ((GameAreas.IsBoss(me.area) || me.area == (int)GameArea.CaveFloor3) && world.Frame.bossMax > 0)
             {
                 float width = Mathf.Min(360, Width - 24);
                 var bossBar = new Rect((Width - width) / 2, 78, width, 46);
                 RpgGuiTheme.Panel(bossBar, RpgGuiTheme.Red);
-                GUI.Label(new Rect(bossBar.x + 12, bossBar.y + 6, width - 24, 22), $"보스 HP {world.Frame.bossHp}/{world.Frame.bossMax}" + (world.Frame.bossPhaseTwo ? " · 광폭화" : ""), menuTheme.Center);
+                GUI.Label(new Rect(bossBar.x + 12, bossBar.y + 6, width - 24, 22), $"{world.Frame.bossTitle ?? "보스"} HP {world.Frame.bossHp}/{world.Frame.bossMax}" + (world.Frame.bossPhaseTwo ? " · 광폭화" : ""), menuTheme.Center);
                 Bar(new Rect(bossBar.x + 12, bossBar.y + 32, bossBar.width - 24, 5),
                     world.Frame.bossHp / (float)world.Frame.bossMax, new Color(.82f, .18f, .24f));
             }
-            if (GameAreas.IsBoss(me.area) && !string.IsNullOrEmpty(world.Frame.bossNotice)) PersistentWorld.World.BossWarningBanner.Draw(world.Frame.bossNotice, Width, 134);
+            if ((GameAreas.IsBoss(me.area) || me.area == (int)GameArea.CaveFloor3) && !string.IsNullOrEmpty(world.Frame.bossNotice)) PersistentWorld.World.BossWarningBanner.Draw(world.Frame.bossNotice, Width, 134);
             if (world.Frame.bossDefeatRemaining > 0) DrawNotice("토벌 실패\n" + Mathf.CeilToInt(world.Frame.bossDefeatRemaining) + "초 후 마을로 이동", Height / 2f - 35, 440, RpgGuiTheme.Red);
             else if (me.hp == 0) DrawNotice("사망\n" + (((GameArea)me.area).IsDungeon() ? "파티 전멸 또는 힐러 부활까지 대기" : GameAreas.IsBoss(me.area) ? "보스전 종료 또는 힐러 부활까지 대기" : "10초 후 마을 귀환"), Height / 2f - 35, 400, RpgGuiTheme.Red);
             if (!menu && !ItemWindows.BlocksGameplay && !string.IsNullOrEmpty(world.Frame.prompt))

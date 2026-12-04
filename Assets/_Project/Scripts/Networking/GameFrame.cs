@@ -43,6 +43,7 @@ namespace PersistentWorld.Networking
         public bool bossPhaseTwo;
         public float bossDefeatRemaining;
         public string bossNotice;
+        public string bossTitle;
         public int validationStage;
         public string inventory;
         public string[] potionSlots;
@@ -58,6 +59,17 @@ namespace PersistentWorld.Networking
         public BossResultFrame bossResult;
         // 늑대 보스방에 있는 사람에게만: 늑대 인형을 그릴 정보 (null이면 늑대 없음)
         public WolfFrame wolf;
+        public AbyssFrame abyss;
+    }
+    [Serializable] public sealed class AbyssFrame
+    {
+        public int visual;
+        public bool visible;
+        public string sheet;
+        public int first, last;
+        public float duration;
+        public bool loop, flip;
+        public double clipStart;
     }
     // 늑대는 서버 그림을 찍어 보내지 않고, 각 클라이언트가 같은 그림·동작으로 직접 그린다(인형).
     // 서버는 지금 동작 이름과 그 동작을 시작한 서버 시각, 보는 쪽, 공중 높이, 몸 비율, 붉은 정도만 보낸다.
@@ -75,6 +87,7 @@ namespace PersistentWorld.Networking
     [Serializable] public sealed class BossResultFrame
     {
         public int sequence;
+        public double showAt;
         public string boss;
         public float seconds;
         public BossResultRow[] rows;

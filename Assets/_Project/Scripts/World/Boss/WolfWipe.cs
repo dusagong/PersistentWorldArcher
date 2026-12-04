@@ -310,6 +310,7 @@ namespace PersistentWorld.World
     public sealed class WolfBossBar : MonoBehaviour
     {
         private WolfBossController wolf;
+        private AbyssBossController abyss;
         private Health health;
         private static Texture2D white;
 
@@ -321,27 +322,40 @@ namespace PersistentWorld.World
             bar.health = target.GetComponent<Health>();
         }
 
+        public static void Show(AbyssBossController target)
+        {
+            if (Application.isBatchMode || target == null) return;
+            foreach (var old in FindObjectsByType<WolfBossBar>(FindObjectsSortMode.None))
+                if (old.abyss == target) return;
+            var bar = new GameObject("Abyss Boss Bar").AddComponent<WolfBossBar>();
+            bar.abyss = target; bar.health = target.Health;
+        }
+
         private void OnGUI()
         {
-            if (wolf == null || health == null) { Destroy(gameObject); return; }
+            if ((wolf == null && abyss == null) || health == null) { Destroy(gameObject); return; }
+            if (abyss != null && !abyss.Active && !abyss.Cleared) { Destroy(gameObject); return; }
             if (health.IsDead || BossIntro.Active || Event.current.type != EventType.Repaint) return;
             if (white == null) white = Texture2D.whiteTexture;
-            wolf.BarValues(out int current, out int max);
+            int current = health.Current, max = health.Maximum;
+            if (wolf != null) wolf.BarValues(out current, out max);
             float scale = Mathf.Max(.5f, Mathf.Min(Screen.width / 1280f, Screen.height / 720f));
             Matrix4x4 previous = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             float width = Mathf.Min(420f, Screen.width / scale - 32f);
             var box = new Rect((Screen.width / scale - width) / 2f, 18f, width, 50f);
-            Color red = WolfRed.Tint(new Color(.45f, .85f, .25f), new Color(.9f, .2f, .18f));
+            Color red = abyss != null ? new Color(.69f, .32f, .88f) : WolfRed.Tint(new Color(.45f, .85f, .25f), new Color(.9f, .2f, .18f));
             Fill(box, new Color(.06f, .05f, .05f, .82f));
             Fill(new Rect(box.x, box.y, box.width, 2f), red);
             var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 15 };
             style.normal.textColor = Color.white;
-            string phase = wolf.IsPhaseTwo ? " · 광폭화" : "";
-            GUI.Label(new Rect(box.x, box.y + 4f, box.width, 22f), $"{wolf.DisplayName}{phase}  {current}/{max}", style);
+            string phase = wolf != null && wolf.IsPhaseTwo ? " · 광폭화" : "";
+            string title = abyss != null ? abyss.DisplayName : wolf.DisplayName;
+            GUI.Label(new Rect(box.x, box.y + 4f, box.width, 22f), $"{title}{phase}  {current}/{max}", style);
             var track = new Rect(box.x + 12f, box.y + 32f, box.width - 24f, 9f);
             Fill(track, new Color(0f, 0f, 0f, .7f));
             Fill(new Rect(track.x, track.y, track.width * Mathf.Clamp01(current / (float)max), track.height), red);
+            if (abyss != null && !string.IsNullOrEmpty(abyss.Notice)) BossWarningBanner.Draw(abyss.Notice, Screen.width / scale, 82);
             GUI.matrix = previous;
         }
 

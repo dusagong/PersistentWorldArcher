@@ -93,7 +93,13 @@ namespace PersistentWorld.Editor
                         serialized.FindProperty("homingLifetime").floatValue = 4.25f;
                         serialized.ApplyModifiedPropertiesWithoutUndo();
                     }
-                    if (root.GetComponentsInChildren<Health>(true).Length > 0)
+                    if (area == GameArea.CaveFloor3)
+                    {
+                        // The 3F boss has its own gate: the terrain root must remain ordinary scenery.
+                        foreach (var entity in root.GetComponentsInChildren<ServerWorldEntity>(true))
+                        { entity.area = area; entity.SetSimulation(false); }
+                    }
+                    else if (root.GetComponentsInChildren<Health>(true).Length > 0)
                     {
                         ServerWorldEntity gate = root.AddComponent<ServerWorldEntity>(); gate.area = area;
                         // 늑대에 붙은 골렘 두뇌(BossController)는 보스라는 표시로만 남긴다: 켜지 않는다
@@ -111,6 +117,7 @@ namespace PersistentWorld.Editor
                 // Cave scenes contain no source player: their entrances must survive every client/server preparation.
                 if (area == GameArea.CaveFloor1) world.mapSpawns[(int)area] = new Vector2(-25, -15) * CaveFloorBuilder.MapScale;
                 else if (area == GameArea.CaveFloor2) world.mapSpawns[(int)area] = CaveSecondFloorBuilder.Entrance;
+                else if (area == GameArea.CaveFloor3) world.mapSpawns[(int)area] = CaveBossFloorBuilder.Entrance;
             }
             string registryPath = Folder + "/NetworkGameAssets.asset";
             NetworkGameAssets registry = AssetDatabase.LoadAssetAtPath<NetworkGameAssets>(registryPath);
