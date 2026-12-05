@@ -62,12 +62,23 @@ namespace PersistentWorld.Networking
             // Escape dismisses only this menu. Gameplay keys continue through the normal input path this frame.
             return escape;
         }
+        private bool SkipContextClick(bool gameplayInput)
+        {
+            if (!context && !gameplayInput) return false;
+            context = partyContext = false;
+            return true;
+        }
         private void Update()
         {
             PlayerFrame me = world.Local;
             if (me == null) { menu = context = false; return; }
             bool keyboardPressed = Input.anyKeyDown && !Input.GetMouseButtonDown(0) && !Input.GetMouseButtonDown(1) && !Input.GetMouseButtonDown(2);
-            if (DismissContextForInput(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), keyboardPressed, Input.GetKeyDown(KeyCode.Escape))) return;
+            Vector2 movement = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            bool gameplayInput = movement != Vector2.zero || Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Q) ||
+                Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.F) ||
+                Input.GetKey(KeyCode.Alpha1) || Input.GetKey(KeyCode.Alpha2) ||
+                Input.GetKey(KeyCode.Keypad1) || Input.GetKey(KeyCode.Keypad2);
+            if (DismissContextForInput(movement, keyboardPressed || gameplayInput, Input.GetKeyDown(KeyCode.Escape))) return;
             if (ItemWindows.BlocksGameplay) return;
             BossResultFrame incoming = world.Frame?.bossResult;
             if (incoming != null && incoming.sequence > 0 && incoming.sequence != shownResult && world.Frame.time >= incoming.showAt)
@@ -100,6 +111,8 @@ namespace PersistentWorld.Networking
             Vector2 point = Pointer;
             if (Input.GetMouseButtonDown(1) && !menu)
             {
+                // A second right click resumes attacking; held gameplay input must not reopen the menu.
+                if (SkipContextClick(gameplayInput)) return;
                 if (me.party != 0 && PartyRect.Contains(point)) { context = partyContext = true; contextAt = point; return; }
                 PlayerFrame selected = null; float best = 45;
                 foreach (PlayerFrame player in world.Frame.players)

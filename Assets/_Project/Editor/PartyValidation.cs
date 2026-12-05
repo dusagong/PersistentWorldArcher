@@ -67,6 +67,7 @@ namespace PersistentWorld.Editor
             var partyContext = typeof(NetworkPartyHud).GetField("partyContext", flags);
             var menu = typeof(NetworkPartyHud).GetField("menu", flags);
             var dismiss = typeof(NetworkPartyHud).GetMethod("DismissContextForInput", flags);
+            var click = typeof(NetworkPartyHud).GetMethod("SkipContextClick", flags);
             bool Input(Vector2 move, bool key, bool escape) => (bool)dismiss.Invoke(hud, new object[] { move, key, escape });
             try
             {
@@ -82,6 +83,10 @@ namespace PersistentWorld.Editor
                 Check(!Input(Vector2.up, false, false) && hud.BlocksKeyboard, "real main menu retains keyboard lock");
                 menu.SetValue(hud, false);
                 Check(!Input(Vector2.zero, true, true), "escape outside context retains normal menu path");
+                context.SetValue(hud, true); partyContext.SetValue(hud, true);
+                Check((bool)click.Invoke(hud, new object[] { false }) && !(bool)context.GetValue(hud) && !(bool)partyContext.GetValue(hud), "second right click closes invitation and leave contexts");
+                Check((bool)click.Invoke(hud, new object[] { true }) && !(bool)context.GetValue(hud), "movement or held skill suppresses accidental invitation reopening");
+                Check(!(bool)click.Invoke(hud, new object[] { false }), "stationary intentional right click still opens invitation");
             }
             finally { UnityEngine.Object.DestroyImmediate(owner); }
         }
