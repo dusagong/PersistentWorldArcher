@@ -4,6 +4,63 @@
 <h1>온라인 게임 서버 사용량·비용·동시 접속 분석</h1>
 <p>2026-12-05 · PersistentWorldArcher · 프로토콜 13 구조 개편 기준</p>
 <aside>발표 핵심: 게임 판정은 서버에 유지하고 연출·상태 전송 구조를 개선해, 로컬 Linux 컨테이너의 4인 전투에서 CPU 약 51%, 익명 메모리 약 65%, 송신량 약 77%를 줄였다. 실제 청구서 감소율이나 최대 동시 접속 규모를 입증한 결과는 아니다.</aside>
+<style>
+.stages{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}.stage{border:1px solid #ccd5dd;border-radius:10px;padding:16px;background:#f5f8fb}.stage b{display:block;color:#174e78}.architectures{display:grid;grid-template-columns:1fr 1fr;gap:20px}.architecture{border:2px solid #9aaaba;border-radius:12px;padding:18px}.architecture.after{border-color:#23806c}.architecture h3{margin:0 0 12px}.box{padding:12px;margin:8px 0;background:#edf3f8;border-radius:6px}.after .box{background:#e8f5ef}.arrow{text-align:center;color:#526171}.metric{margin:20px 0;break-inside:avoid}.bar{height:24px;border-radius:3px;margin:6px 0;background:#788da3}.bar.new{background:#23806c}.legend{display:inline-block;margin-right:20px}.swatch{display:inline-block;width:12px;height:12px;margin-right:5px;background:#788da3}.swatch.new{background:#23806c}.speaker{border-left:4px solid #23806c;padding:12px 18px;background:#f0f7f4}.evidence{font-size:14px;color:#526171;overflow-wrap:anywhere}@media(max-width:720px){.stages,.architectures{grid-template-columns:1fr}table{font-size:13px}th,td{padding:6px}}@media print{.stage,.architecture,.speaker{break-inside:avoid}.stages{grid-template-columns:repeat(3,1fr)}}
+</style>
+<h2>발표의 흐름: 문제 발견에서 배포까지</h2>
+<p>이번 발표의 중심은 <strong>“서버 언어 교체”보다 “서버 역할과 데이터 흐름 변경”이 먼저였다는 개발 과정</strong>이다. 아래의 Before는 프로젝트 최초 버전이 아니라 <strong>직전 최적화 버전 2606744 / 프로토콜 12</strong>, After는 <strong>구조 개편 버전 1bc27ce / 프로토콜 13</strong>이다. 과거 전체 개발 기간의 변화와 이번 한 차례 개편 효과를 섞지 않는다.</p>
+<div class="stages">
+<div class="stage"><b>① 문제 발견</b>실시간 게임의 서버 비용이 높다는 문제 제기. 상시 접속·서버 판정은 유지해야 했다.</div>
+<div class="stage"><b>② 원인 분석</b>화면 정보 생성, 사용자별 전체 상태 처리, 이미지 픽셀 보관, 빈 구역의 실행을 확인했다.</div>
+<div class="stage"><b>③ 설계 선택</b>서버는 판정을 담당하고 클라이언트는 연출을 재생. 공용 상태와 개인 상태를 나눴다.</div>
+<div class="stage"><b>④ 구현</b>바이너리 변경분 전송, 시각 객체 등록, 빈 구역 휴식, 서버 픽셀 복사본 해제를 적용했다.</div>
+<div class="stage"><b>⑤ 비교 측정</b>각 버전에서 무접속 30초·4인 전투 180초를 실행해 CPU·메모리·송신량을 비교했다.</div>
+<div class="stage"><b>⑥ 검증·배포</b>게임 기능·실제 조작을 검수하고 GitHub 반영, Railway 배포, 원격 접속을 확인했다.</div>
+</div>
+<h2>Before → After: 서버와 클라이언트는 어떻게 달라졌나</h2>
+<div class="architectures">
+<section class="architecture"><h3>Before · 화면 상태까지 무겁게 처리</h3>
+<div class="box"><strong>클라이언트</strong><br>이동·공격 입력 전송</div><div class="arrow">↓</div>
+<div class="box"><strong>Unity 서버</strong><br>이동·AI·피해·보상 판정<br>＋ 많은 스프라이트/이펙트 상태 처리<br>＋ 시각 객체 전체 검색<br>＋ 사용자별 전체 JSON 상태 압축</div><div class="arrow">↓ 전체 상태 반복 전송</div>
+<div class="box"><strong>클라이언트</strong><br>받은 상태를 화면에 재현</div>
+<p><small>정적 배경까지 매번 전송했다는 의미는 아니다. 기존 클라이언트 보간과 일부 보스 전용 재생 경로도 존재했다.</small></p></section>
+<section class="architecture after"><h3>After · 판정과 연출의 역할 분리</h3>
+<div class="box"><strong>클라이언트</strong><br>이동·공격 입력 전송</div><div class="arrow">↓</div>
+<div class="box"><strong>Unity 서버</strong><br>이동·AI·피해·보상 판정 유지<br>공용 상태: 구역별 한 번 인코딩<br>개인 상태: 해당 사용자에게 별도 전달<br>시각 객체: 생성·변경·삭제를 추적</div><div class="arrow">↓ 변경분 바이너리 ＋ 동작 정보</div>
+<div class="box"><strong>클라이언트</strong><br>변경분 복원·보간<br>동작 정보로 애니메이션·연출 재생</div>
+<p><small>일부 복잡한 장판·경고 도형 정보는 서버 경로를 유지한다. 서버의 Unity 런타임을 제거한 변경은 아니다.</small></p></section>
+</div>
+<h2>원인 → 변경 → 기대 효과 → 확인 결과</h2>
+<table><tr><th>발견한 부담</th><th>Before</th><th>After</th><th>줄이려 한 자원</th></tr>
+<tr><td>공용 데이터의 중복 처리</td><td>같은 구역도 사용자마다 전체 JSON 직렬화·압축</td><td>구역별 공용 데이터를 한 번 인코딩해 재사용</td><td>CPU, 할당·압축 작업</td></tr>
+<tr><td>반복되는 전체 상태</td><td>시각 상태 전체를 반복 전달</td><td>생성·변경 필드·삭제 중심으로 전달, 2초마다 전체 기준 갱신</td><td>네트워크 송신량</td></tr>
+<tr><td>개인 UI 데이터의 반복 전달</td><td>인벤토리·퀘스트 등 개인 상태가 전체 응답에 포함</td><td>내용 변경 시 별도 전송, 주기적 보정</td><td>네트워크, 직렬화 작업</td></tr>
+<tr><td>화면 객체 탐색</td><td>주기적으로 씬의 렌더러를 검색</td><td>초기 검색 후 생성·활성·파괴 시 등록 갱신</td><td>CPU</td></tr>
+<tr><td>서버의 시각 처리</td><td>많은 프레임 이미지 상태를 서버에서 갱신</td><td>동작 정보로 클라이언트가 프레임 재생</td><td>CPU, 송신량</td></tr>
+<tr><td>서버 이미지 메모리</td><td>기존 일부 처리 후에도 다수 텍스처의 CPU 픽셀 보관</td><td>프레임 경계를 미리 저장하고 서버 픽셀 복사본 해제</td><td>메모리</td></tr>
+<tr><td>플레이어 없는 구역</td><td>맵이 비어도 활성 객체 실행</td><td>마지막 플레이어 퇴장 후 휴식, 입장 전에 활성화</td><td>빈 구역 CPU·물리 연산</td></tr></table>
+<p>인벤토리는 기존에도 캐시를 사용했다. 이번 문제는 인벤토리 자체를 매번 새로 계산한다는 것이 아니라, 같은 개인 데이터가 응답에 반복 포함되는 것이었다. 위 변경을 함께 적용한 결과를 측정했으므로 <strong>각 변경 하나가 CPU를 몇 % 줄였는지는 따로 분리해 검증하지 않았다.</strong></p>
+<p class="speaker"><strong>발표 대사 예시</strong><br>“처음에는 Rust 같은 언어로 서버를 바꾸는 방법을 검토했습니다. 하지만 코드에서 먼저 확인한 문제는 서버가 처리하는 일과 반복 전송하는 데이터의 양이었습니다. 그래서 판정의 신뢰성은 유지하면서 연출을 클라이언트로 옮기고, 같은 구역의 데이터는 한 번만 가공하며, 바뀐 정보만 전달하도록 구조를 바꿨습니다.”</p>
+<h2>한 장으로 보는 개선 결과</h2>
+<p><span class="legend"><span class="swatch"></span>Before = 100</span><span class="legend"><span class="swatch new"></span>After = 기존 대비 남은 사용량</span><br><small>각 항목의 기존 사용량을 100으로 맞췄다. 서로 다른 단위의 절대 크기를 비교하는 그래프가 아니다.</small></p>
+<div class="metric"><strong>4인 전투 CPU · 0.6317 → 0.3124 vCPU · 50.5% 감소</strong><div class="bar" style="width:100%" aria-label="기존 CPU 100"></div><div class="bar new" style="width:49.46%" aria-label="개선 CPU 49.46"></div></div>
+<div class="metric"><strong>4인 전투 익명 메모리 · 702.4 → 247.5 MiB · 64.8% 감소</strong><div class="bar" style="width:100%" aria-label="기존 메모리 100"></div><div class="bar new" style="width:35.24%" aria-label="개선 메모리 35.24"></div></div>
+<div class="metric"><strong>4인 전투 송신량 · 300.9 → 70.1 KiB/초 · 76.7% 감소</strong><div class="bar" style="width:100%" aria-label="기존 송신 100"></div><div class="bar new" style="width:23.30%" aria-label="개선 송신 23.30"></div></div>
+<table><tr><th>시간·비용 관점</th><th>Before</th><th>After</th></tr>
+<tr><td>4인 전투 1시간 서버 전체 송신</td><td>약 1,109.2 MB</td><td>약 258.5 MB</td></tr>
+<tr><td>4인 전투 1시간 서버 전체 비용 환산</td><td>약 $0.0836</td><td>약 $0.0250</td></tr>
+<tr><td>4인 전투 1인당 평균 비용 환산</td><td>약 $0.0209 / 시간</td><td>약 $0.00626 / 시간</td></tr>
+<tr><td>무접속 익명 메모리</td><td>686.6 MiB</td><td>232.7 MiB</td></tr>
+<tr><td>무접속 CPU</td><td>0.0361 vCPU</td><td>0.0107 vCPU</td></tr></table>
+<p>시간당 비용은 아래 2절과 같은 단가·가정으로 환산했다. 실제 1시간 청구서를 대조한 수치가 아니며, 시간당 1인 비용은 4인 전체 비용을 4로 나눈 평균이다. <strong>지연 시간과 끊김 감소율은 이번 전후 비용 측정에서 정량 비교하지 않았다.</strong> 자원 사용량 감소를 곧바로 “렉이 77% 줄었다”로 표현하면 안 된다.</p>
+<h2>성능을 줄이면서 게임이 망가지지 않았는가</h2>
+<table><tr><th>위험</th><th>대응</th><th>검증 기록</th></tr>
+<tr><td>변경분 기준이 어긋나 화면이 깨질 수 있음</td><td>전체 기준 갱신·재동기화, 이전 보간 샘플 보호</td><td>복원·삭제·기준 누락·손상 입력·개인 상태 등 28개 검사</td></tr>
+<tr><td>빈 구역 휴식 때문에 보스나 포탈이 작동하지 않을 수 있음</td><td>입장·던전 시작 전에 구역 활성화</td><td>Linux 게임 흐름 79개, 4인 파티 통합 75개 검사</td></tr>
+<tr><td>이미지 메모리 해제 후 크기·위치가 달라질 수 있음</td><td>원본과 미리 저장한 프레임 경계 비교</td><td>캐릭터 513프레임·이미지 경계 1,774개 일치</td></tr>
+<tr><td>저장·스킬·UI가 동기화 변경에 영향받을 수 있음</td><td>계정 검사와 실제 조작 확인</td><td>계정 8개 검사, 전사·궁수·힐러 스킬과 포션 수동 검수</td></tr>
+<tr><td>서버만 교체하면 구버전 클라이언트가 오작동할 수 있음</td><td>프로토콜 13 및 스키마 일치 검사, Windows 전체 ZIP 배포</td><td>Railway 새 서버에서 2인 원격 이동, 잘못된 코드·구버전 거절 확인</td></tr></table>
+<p class="evidence">근거: <a href="NETWORK_REWORK_2026-12-05.md">구조 개편 기록</a> · <a href="Validation/NetworkRework20261205/comparison.json">전후 비교 JSON</a> · <a href="Validation/NetworkRework20261205/baseline.json">Before 측정</a> · <a href="Validation/NetworkRework20261205/optimized.json">After 측정</a>. 위 검증은 이번 구조 개편 당시의 기록이며, 이후 파티 메뉴 입력 검사는 별도다.</p>
 <h2>1. 무엇을 측정했는가</h2>
 <p>이전 버전과 개편 버전의 Linux 서버를 Docker에서 실행하고 cgroup CPU 누적 사용 시간, 익명 메모리, working memory, eth0 송수신 바이트를 수집했다. 각각 무접속 약 30초와 4인 전투 180초를 실행했다. 전투 비교는 시작·종료 구간을 제외한 약 153초를 사용했다. 같은 직업 구성과 자동 입력 로직을 사용했지만 무작위 전투이므로 완전히 같은 장면의 재생은 아니다.</p>
 <p>Railway에 새 서버를 배포한 뒤 실제 원격 두 클라이언트의 이동 동기화와 잘못된 코드·구버전 접속 거절도 확인했다. 비용 측정값은 로컬 컨테이너 자료이며 Railway 운영 환경의 계량기나 청구서 자체를 측정한 것은 아니다.</p>
@@ -49,6 +106,6 @@
 <p>완료: 연출·애니메이션 클라이언트 분리, 구역별 공용 상태 직렬화 재사용, 바이너리 변경분 압축 전송, 인벤토리·퀘스트 등 개인 데이터 분리, 빈 구역 비활성화, 서버 CPU 이미지 픽셀 해제. 서버의 전투·보상 판정과 상시 접속은 유지했다. Rust는 도입하지 않았다.</p>
 <p>다음 작업 후보(아직 미구현): ① 화면 주변/AOI 단위 전송 범위 축소 ② 대기 플레이어의 업데이트 빈도 조절 ③ 스프라이트 속성보다 논리적 객체·이벤트 위주로 남은 전송 구조 정리 ④ 더 큰 규모를 위한 월드·채널·파티 인스턴스 분리 및 계정 저장 동시성 설계 ⑤ 프로파일러로 입증된 계산 병목에 한해 Rust 모듈 검토. 복제본 수만 늘리면 같은 월드/파티가 자동 공유되는 구조는 아니므로 라우팅과 상태 소유권 설계가 선행돼야 한다.</p>
 <h2>6. 발표 구성과 마무리 문장</h2>
-<ol><li>문제: 실시간 서버가 연출·상태 전송까지 처리해 비용 증가</li><li>측정: CPU·RAM·네트워크를 개선 전후 같은 조건으로 수집</li><li>개선: 판정은 서버, 연출은 클라이언트, 전송은 변경분 중심</li><li>성과: CPU 51%·메모리 65%·송신 77% 감소</li><li>운영 단가: 4인 전투 시간당 약 $0.025, 1인 평균 약 $0.0063</li><li>한계와 다음 검증: 단독 1시간·대기 접속·포화 동접·장기 운영은 추가 측정</li></ol>
+<ol><li><strong>문제 제기:</strong> 서버비가 높고 상시 접속은 유지해야 했다. Rust 전환도 후보였다.</li><li><strong>Before 구조:</strong> 서버의 화면 상태 처리와 사용자별 전체 응답 생성이 중복 작업을 만들었다.</li><li><strong>설계·구현:</strong> 판정/연출 분리, 공용/개인 데이터 분리, 변경분 전송, 빈 구역 휴식을 적용했다.</li><li><strong>검증 과정:</strong> 동일한 직업·입력 시나리오로 전후 부하를 비교하고, 기능·실제 플레이·배포 접속을 확인했다.</li><li><strong>After 성과:</strong> CPU 51%·메모리 65%·송신 77% 감소, 4인 전투 시간당 비용 환산 $0.0836 → $0.0250.</li><li><strong>한계와 다음 단계:</strong> 단독 1시간·접속 대기·최대 동접·장기 운영을 추가 측정한다. 대형 게임과 인당 비용의 우열은 미확인이다.</li></ol>
 <blockquote>“언어를 바꾸기 전에 서버가 수행할 일과 전송할 데이터를 줄였습니다. 4인 전투 실측에서 주요 자원 사용량을 낮췄고, 대형 게임과의 숫자 경쟁보다 우리 게임의 플레이어 시간당 비용과 전투 안정성을 검증하는 데 집중했습니다.”</blockquote>
 <p><small>실측 원본: Docs/Validation/NetworkRework20261205/baseline.json, optimized.json, comparison.json. 기준 코드 2606744 → 1bc27ce. 위 월/시간 비용은 기존 측정 결과를 설명하기 위한 환산이며 청구 보장액이 아니다.</small></p></html>
