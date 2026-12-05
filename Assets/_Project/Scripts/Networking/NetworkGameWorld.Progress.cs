@@ -368,7 +368,8 @@ namespace PersistentWorld.Networking
 
         private void Award(GameArea room)
         {
-            if (room != GameArea.CaveFloor3) CreateVictoryPortal(room);
+            if (room == GameArea.CaveFloor3) StartCoroutine(CreateCaveVictoryPortalAfterDeath());
+            else CreateVictoryPortal(room);
             // 딜량표: 보스방에 있던 파티원 전원을 넣는다 (피해를 못 줬어도)
             int party = Parties.RoomParty(room);
             var fighters = Parties.Group(party).Where(m => m.Area == room && Actors.ContainsKey(m.Id)).ToArray();
@@ -394,7 +395,15 @@ namespace PersistentWorld.Networking
                 if (member.Area != room || !Actors.TryGetValue(member.Id, out ArcherController actor)) continue;
                 if (room == GameArea.CaveFloor3)
                 {
-                    if (!characters.TryGetValue(member.Id, out Character character)) continue; // Memory-only local play has no persistent character.
+                    if (!characters.TryGetValue(member.Id, out Character character))
+                    {
+#if UNITY_EDITOR
+                        // The local launcher uses the real inventory type but never an account/save.
+                        if (!enabled && actor.AcceptLocalInput && actor.GetComponent<PlayerEquipment>()?.Profile is PlayerInventoryProfile local)
+                            local.Inventory.AddItem(ItemCatalog.MaterialThree, 1);
+#endif
+                        continue;
+                    }
                     int selected = (int)actor.Loadout.Class;
                     character.PendingBossMaterials[selected]++;
                     character.Dirty = true;

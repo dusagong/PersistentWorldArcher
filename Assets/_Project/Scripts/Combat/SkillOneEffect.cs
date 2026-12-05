@@ -21,7 +21,7 @@ namespace PersistentWorld.Combat
             obj.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f);
             SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = frames[0];
-            renderer.sortingOrder = 1100 - Mathf.RoundToInt(origin.y * 100f);
+            renderer.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(origin, 100);
             SkillOneEffect effect = obj.AddComponent<SkillOneEffect>();
             effect.spriteRenderer = renderer;
             effect.startedAt = Time.time;

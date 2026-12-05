@@ -64,6 +64,35 @@ namespace PersistentWorld.Networking
             defeatEnds.Remove(room);
             if (victoryPortals.Remove(room, out var portal) && portal != null) Destroy(portal.gameObject);
         }
+
+        private System.Collections.IEnumerator CreateCaveVictoryPortalAfterDeath()
+        {
+            yield return new WaitForSeconds(AbyssBossController.DeathDuration);
+            if (CaveBossRoom != null && CaveBossRoom.Active && CaveBossRoom.Cleared &&
+                Parties.RoomParty(GameArea.CaveFloor3) != 0)
+                CreateVictoryPortal(GameArea.CaveFloor3);
+        }
+
+        private void TickCaveTravel(int party)
+        {
+            var members = Parties.Group(party).Where(p => p.Area.IsDungeon() && Actors.ContainsKey(p.Id)).ToArray();
+            if (members.Length == 0) { EndCaveRun(); return; }
+            if (members.Any(p => p.Alive)) { defeatEnds.Remove(GameArea.CaveFloor3); return; }
+            // A simultaneous boss kill is a victory, including during its death animation.
+            if (CaveBossRoom != null && CaveBossRoom.Cleared)
+            {
+                defeatEnds.Remove(GameArea.CaveFloor3);
+                foreach (var member in members) Actors[member.Id].Health.Revive(.3f, 3);
+                return;
+            }
+            if (!members.Any(p => p.Area == GameArea.CaveFloor3)) { EndCaveRun(); return; }
+            if (!defeatEnds.TryGetValue(GameArea.CaveFloor3, out float until))
+            {
+                defeatEnds[GameArea.CaveFloor3] = Time.unscaledTime + 10;
+                return;
+            }
+            if (Time.unscaledTime >= until) EndCaveRun();
+        }
         private void TickBattleTravel()
         {
             foreach (GameArea room in GameAreas.BossRooms)
@@ -90,6 +119,7 @@ namespace PersistentWorld.Networking
                 defeatEnds.Remove(room);
             }
         }
-        internal float DefeatRemaining(GameArea room) => defeatEnds.TryGetValue(room, out float end) ? Mathf.Max(0, end - Time.unscaledTime) : 0;
+        internal float DefeatRemaining(GameArea room) => defeatEnds.TryGetValue(room.IsDungeon() ? GameArea.CaveFloor3 : room, out float end)
+            ? Mathf.Max(0, end - Time.unscaledTime) : 0;
     }
 }

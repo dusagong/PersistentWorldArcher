@@ -347,6 +347,8 @@ namespace PersistentWorld.Networking
             if (DefeatRemaining(sourceArea) > 0) return;
             if (victoryPortals.TryGetValue(sourceArea, out var victory) && victory == portal)
             {
+                if (sourceArea == GameArea.CaveFloor3)
+                { EndCaveRun(false, true); return; }
                 int index = 0;
                 foreach (var member in Parties.Group(Parties.Members[id].Party).Where(m => m.Area == sourceArea))
                     ReturnToTownAt(member.Id, ClearLanding(FountainArrival() + Vector2.right * (.5f * index++)));
@@ -481,15 +483,19 @@ namespace PersistentWorld.Networking
                 Message(moving[i], $"동굴 {(int)destination - (int)GameArea.CaveFloor1 + 1}층으로 이동했습니다.");
             }
         }
-        private void EndCaveRun(bool returnToEntrance = false)
+        private void EndCaveRun(bool returnToEntrance = false, bool returnToFountain = false)
         {
+            ClearBattleTravel(GameArea.CaveFloor3);
             CaveFloor?.ResetRun();
             CaveSecondFloor?.ResetRun();
             CaveBossRoom?.ResetRun();
             if (bossResultArea == GameArea.CaveFloor3) bossResult = null;
+            int arrival = 0;
             foreach (PartyMember member in Parties.Members.Values.Where(m => m.Area.IsDungeon()).ToArray())
                 if (returnToEntrance && Actors.TryGetValue(member.Id, out var actor) && !actor.Health.IsDead)
                     TravelTo(member.Id, GameArea.CaveFloor1, caveEntryArea);
+                else if (returnToFountain)
+                    ReturnToTownAt(member.Id, ClearLanding(FountainArrival() + Vector2.right * (.5f * arrival++)));
                 else ReturnToTown(member.Id);
             ClearRoom(GameArea.CaveFloor1);
             if (maps != null && maps.Length > (int)GameArea.CaveFloor2 && maps[(int)GameArea.CaveFloor2] != null)
@@ -512,6 +518,17 @@ namespace PersistentWorld.Networking
         private void SyncMembers()
         {
             foreach (var pair in Actors) if (Parties.Members.TryGetValue(pair.Key, out PartyMember member)) member.Alive = !pair.Value.Health.IsDead;
+        }
+
+        // Also used by the memory-only local dungeon launcher, without running account/save ticks.
+        public void TickDungeonTravel()
+        {
+            if (!IsServerWorld) return;
+            SyncMembers();
+            int caveParty = Parties.RoomParty(GameArea.CaveFloor1);
+            if (caveParty != 0) TickCaveTravel(caveParty);
+            else if ((CaveFloor != null && CaveFloor.Active) || (CaveSecondFloor != null && CaveSecondFloor.Active) ||
+                (CaveBossRoom != null && CaveBossRoom.Active)) EndCaveRun();
         }
         private void Update()
         {
@@ -545,14 +562,8 @@ namespace PersistentWorld.Networking
                         GameArea area = NetworkSandbox.Argument("-pwa-validation-area") == "Field2" ? GameArea.Field2 : GameArea.Field;
                         Teleport(pair.Key, area, mapSpawns[(int)area]);
                     }
-            SyncMembers(); Parties.Expire(Time.unscaledTime);
-            int caveParty = Parties.RoomParty(GameArea.CaveFloor1);
-            if (caveParty != 0)
-            {
-                PartyMember[] caveMembers = Parties.Group(caveParty).Where(m => m.Area.IsDungeon()).ToArray();
-                if (caveMembers.Length == 0 || caveMembers.All(m => !m.Alive)) EndCaveRun();
-            }
-            else if ((CaveFloor != null && CaveFloor.Active) || (CaveSecondFloor != null && CaveSecondFloor.Active) || (CaveBossRoom != null && CaveBossRoom.Active)) EndCaveRun();
+            Parties.Expire(Time.unscaledTime);
+            TickDungeonTravel();
             // 보스방마다: 들어간 파티가 전멸하면 마을로
             TickBattleTravel();
             if (previousBossParty != 0 && Parties.BossParty == 0) ResetBoss();

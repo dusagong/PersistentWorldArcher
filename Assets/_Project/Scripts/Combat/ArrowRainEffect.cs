@@ -25,7 +25,7 @@ namespace PersistentWorld.Combat
             obj.transform.localScale = new Vector3(RadiusX / 1.3f, RadiusY / .45f, 1);
             SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = frames[0];
-            renderer.sortingOrder = 1100 - Mathf.RoundToInt(position.y * 100f);
+            renderer.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(position, 100);
             ArrowRainEffect effect = obj.AddComponent<ArrowRainEffect>();
             effect.spriteRenderer = renderer;
             effect.startedAt = Time.time;

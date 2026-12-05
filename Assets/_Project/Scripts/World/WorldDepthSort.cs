@@ -11,13 +11,19 @@ namespace PersistentWorld.World
 
         private void LateUpdate()
         {
-            // Cave rooms reach Y=30: retain feet sorting above their fixed ground tilemaps.
-            bool cave = gameObject.scene.name == "CaveFloor1" || gameObject.scene.name == "CaveFloor2" || gameObject.scene.name == "CaveFloor3" ||
-                (PersistentWorld.Networking.NetworkGameWorld.Instance != null &&
-                 PersistentWorld.Networking.GameAreas.IsDungeon(PersistentWorld.Networking.NetworkGameWorld.AreaAt(transform.position)));
-            int order = (cave ? 10000 : 1000) - Mathf.RoundToInt(transform.position.y * 100f);
+            int order = OrderAt(transform.position, 0, gameObject.scene.name);
             foreach (SpriteRenderer renderer in renderers)
                 renderer.sortingOrder = order;
+        }
+
+        // Actors and their attacks must share the same depth origin, including remote snapshots.
+        public static int OrderAt(Vector3 position, int offset = 0, string sceneName = null)
+        {
+            sceneName ??= UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            bool cave = sceneName == "CaveFloor1" || sceneName == "CaveFloor2" || sceneName == "CaveFloor3" ||
+                (PersistentWorld.Networking.NetworkGameWorld.Instance != null &&
+                 PersistentWorld.Networking.GameAreas.IsDungeon(PersistentWorld.Networking.NetworkGameWorld.AreaAt(position)));
+            return (cave ? 10000 : 1000) + offset - Mathf.RoundToInt(position.y * 100f);
         }
     }
 }

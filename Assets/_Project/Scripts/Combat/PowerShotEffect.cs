@@ -70,7 +70,7 @@ namespace PersistentWorld.Combat
                 transform.position = (Vector2)caster.position + offset;
             }
             if (!PersistentWorld.Networking.NetworkVisualRegistry.Active) spriteRenderer.sprite = IsFlight ? flightFrames[frame % FrameCount] : castFrames[frame];
-            spriteRenderer.sortingOrder = 1100 - Mathf.RoundToInt(transform.position.y * 100f);
+            spriteRenderer.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(transform.position, 100);
         }
 
         private static bool LoadFrames()

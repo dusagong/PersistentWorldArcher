@@ -58,7 +58,7 @@ namespace PersistentWorld.Combat
             transform.position = owner.position + Vector3.up * .35f + (Vector3)direction * .1f;
             // The source blade points northeast, 45 degrees from the positive X axis.
             transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + SwingAngle - 45);
-            visual.sortingOrder = 1100 - Mathf.RoundToInt(owner.position.y * 100);
+            visual.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(owner.position, 100);
         }
     }
 }

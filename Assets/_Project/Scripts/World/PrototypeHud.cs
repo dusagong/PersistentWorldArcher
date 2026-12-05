@@ -32,7 +32,11 @@ namespace PersistentWorld.World
             if (player.Health.IsDead)
             {
                 GUI.Box(new Rect(Screen.width / 2f - 240, Screen.height / 2f - 65, 480, 130), "사망");
-                string status = player.WaitingForBoss ? "보스전 종료까지 대기 중 · 힐러가 부활시킬 수 있습니다." : $"{Mathf.CeilToInt(player.ReturnRemaining)}초 뒤 마을로 귀환합니다.";
+                var context = player.GetComponent<PersistentWorld.Networking.NetworkActorContext>();
+                float countdown = context != null && PersistentWorld.Networking.NetworkGameWorld.Instance != null
+                    ? PersistentWorld.Networking.NetworkGameWorld.Instance.DefeatRemaining(context.Area) : 0;
+                string status = countdown > 0 ? $"토벌 실패 · {Mathf.CeilToInt(countdown)}초 뒤 마을로 귀환합니다."
+                    : player.WaitingForBoss ? "보스전 종료까지 대기 중 · 힐러가 부활시킬 수 있습니다." : $"{Mathf.CeilToInt(player.ReturnRemaining)}초 뒤 마을로 귀환합니다.";
                 GUI.Label(new Rect(Screen.width / 2f - 220, Screen.height / 2f - 10, 450, 60), status);
                 return;
             }

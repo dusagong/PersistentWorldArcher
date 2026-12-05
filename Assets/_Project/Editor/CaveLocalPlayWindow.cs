@@ -54,9 +54,10 @@ namespace PersistentWorld.Editor
             if (actor != null)
             {
                 var area = actor.GetComponent<NetworkActorContext>().Area;
-                EditorGUILayout.LabelField(area == GameArea.CaveFloor3 ? "현재 3층" : area == GameArea.CaveFloor2 ? "현재 2층" : "현재 1층",
+                EditorGUILayout.LabelField(area == GameArea.CaveFloor3 ? "현재 3층" : area == GameArea.CaveFloor2 ? "현재 2층" : area == GameArea.CaveFloor1 ? "현재 1층" : "귀환 완료 · " + area,
                     $"HP {actor.Health.Current}/{actor.Health.Maximum} · MP {actor.Mana.Current:0}");
-                EditorGUILayout.LabelField(actor.Health.IsDead ? "사망했습니다. 위 버튼으로 다시 시작하세요." : "Game 탭을 클릭하고 조작하세요.");
+                EditorGUILayout.LabelField(actor.Health.IsDead ? "사망 · 전멸 시 자동 귀환까지 대기합니다." : "Game 탭을 클릭하고 조작하세요.");
+                EditorGUILayout.LabelField("재료 3 (로컬 임시)", actor.GetComponent<PlayerEquipment>().Profile.Inventory.GetCount(ItemCatalog.MaterialThree) + "개 · 저장되지 않음");
             }
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("이동: WASD / 방향키 · 조준: 마우스", EditorStyles.wordWrappedLabel);
@@ -130,9 +131,10 @@ namespace PersistentWorld.Editor
                 var prepared = Object.FindFirstObjectByType<NetworkGameWorld>();
                 if (prepared == null || prepared.actorPrefab == null) throw new InvalidOperationException("NetworkGame 캐릭터 연결이 없습니다.");
                 var paths = new List<string>();
-                foreach (GameArea caveArea in new[] { GameArea.CaveFloor1, GameArea.CaveFloor2, GameArea.CaveFloor3 })
+                for (int i = 0; i < prepared.maps.Length; i++)
                 {
-                    Transform map = (int)caveArea < prepared.maps.Length ? prepared.maps[(int)caveArea] : null;
+                    var caveArea = (GameArea)i;
+                    Transform map = prepared.maps[i];
                     if (map == null && caveArea == GameArea.CaveFloor3 && area != caveArea) continue;
                     if (map == null) throw new InvalidOperationException(caveArea + " 맵 연결이 없습니다.");
                     paths.AddRange(map.GetComponentsInChildren<Collider2D>(true).Where(c => c.enabled)
@@ -187,9 +189,14 @@ namespace PersistentWorld.Editor
                 else if (actor != null)
                 {
                     var context = actor.GetComponent<NetworkActorContext>();
-                    world.Parties.Members[PlayerId].Alive = !actor.Health.IsDead;
-                    if (!context.Area.IsDungeon()) { Stop(); return; }
+                    world.TickDungeonTravel();
                     int index = (int)context.Area;
+                    // Keep started encounters alive: deactivating a map stops boss coroutines.
+                    if (world.maps[index] != null && !world.maps[index].gameObject.activeSelf)
+                        world.maps[index].gameObject.SetActive(true);
+                    // Keep Play running after an exit so its real town/field arrival can be inspected.
+                    if (Mathf.Abs(world.gameCamera.transform.position.x - actor.transform.position.x) > 100)
+                        world.gameCamera.transform.position = actor.transform.position + Vector3.back * 10;
                     world.gameCamera.backgroundColor = world.mapBackgrounds[index];
                     world.gameCamera.orthographicSize = world.mapCameraSizes[index];
                 }
@@ -210,11 +217,12 @@ namespace PersistentWorld.Editor
                     component is BlacksmithWindow || component is CombatHud) Object.DestroyImmediate(component);
             var saved = JsonUtility.FromJson<SavedSetup>(SessionState.GetString(Key + "Setup", ""));
             var colliders = new HashSet<string>(saved.colliders);
-            foreach (GameArea area in new[] { GameArea.CaveFloor1, GameArea.CaveFloor2, GameArea.CaveFloor3 })
+            for (int i = 0; i < world.maps.Length; i++)
             {
-                Transform map = (int)area < world.maps.Length ? world.maps[(int)area] : null;
-                if (map == null && area == GameArea.CaveFloor3) continue;
-                map.gameObject.SetActive(true);
+                var area = (GameArea)i;
+                Transform map = world.maps[i];
+                if (map == null) continue;
+                if (area.IsDungeon()) map.gameObject.SetActive(true);
                 foreach (var collider in map.GetComponentsInChildren<Collider2D>(true))
                     collider.enabled = colliders.Contains((int)area + "/" + ColliderPath(map, collider));
                 // The scene-resident 3F boss body was disabled by the client-side world Awake.
@@ -230,21 +238,27 @@ namespace PersistentWorld.Editor
             world.gameCamera.enabled = true;
             Restart((GameArea)SessionState.GetInt(Key + "Floor", (int)GameArea.CaveFloor1),
                 (CharacterClass)SessionState.GetInt(Key + "Class", 0));
-            world.gameObject.AddComponent<CombatHud>();
+            if (world.GetComponent<CombatHud>() == null) world.gameObject.AddComponent<CombatHud>();
+            if (world.GetComponent<PrototypeHud>() == null) world.gameObject.AddComponent<PrototypeHud>();
             if (!Application.isBatchMode) EditorApplication.ExecuteMenuItem("Window/General/Game");
         }
 
         public static void Restart(GameArea area, CharacterClass character)
         {
             if (world == null || !EditorApplication.isPlaying) return;
-            var first = world.maps[(int)GameArea.CaveFloor1].GetComponentInChildren<CaveDungeonFloor>();
-            var second = world.maps[(int)GameArea.CaveFloor2].GetComponentInChildren<CaveDungeonSecondFloor>();
+            var first = world.maps[(int)GameArea.CaveFloor1].GetComponentInChildren<CaveDungeonFloor>(true);
+            var second = world.maps[(int)GameArea.CaveFloor2].GetComponentInChildren<CaveDungeonSecondFloor>(true);
             var thirdMap = (int)GameArea.CaveFloor3 < world.maps.Length ? world.maps[(int)GameArea.CaveFloor3] : null;
-            var third = thirdMap != null ? thirdMap.GetComponentInChildren<CaveDungeonBossRoom>() : null;
+            var third = thirdMap != null ? thirdMap.GetComponentInChildren<CaveDungeonBossRoom>(true) : null;
             if (first == null || !first.Ready || second == null || !second.Ready)
                 throw new InvalidOperationException("1·2층 프리팹 또는 구역 연결이 없습니다.");
             if (area == GameArea.CaveFloor3 && (third == null || !third.Ready))
                 throw new InvalidOperationException("3층 보스 또는 전투 구역 연결이 없습니다. 3층 생성 후 협동 월드를 준비하세요.");
+            if (actor != null)
+            {
+                world.ReturnToTown(PlayerId);
+                world.TickDungeonTravel(); // Clear the previous run's countdown and victory portal, too.
+            }
             first.ResetRun(); second.ResetRun();
             if (third != null) third.ResetRun();
             foreach (var drop in Object.FindObjectsByType<DroppedItem>(FindObjectsSortMode.None))
@@ -267,7 +281,7 @@ namespace PersistentWorld.Editor
             if (!world.Parties.EnterDungeon(PlayerId, out _, out reason)) throw new InvalidOperationException(reason);
             ulong party = (ulong)world.Parties.Members[PlayerId].Party;
             first.StartRun(party, 1);
-            if (area == GameArea.CaveFloor2) second.StartRun(party, 1);
+            if (area == GameArea.CaveFloor2 || area == GameArea.CaveFloor3) second.StartRun(party, 1);
             if (area == GameArea.CaveFloor3) third.StartRun(party, 1);
             world.Teleport(PlayerId, area, world.mapSpawns[(int)area]);
             world.gameCamera.orthographicSize = world.mapCameraSizes[(int)area];

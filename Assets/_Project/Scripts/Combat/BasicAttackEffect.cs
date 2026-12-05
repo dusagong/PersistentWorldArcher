@@ -88,7 +88,7 @@ namespace PersistentWorld.Combat
             SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = arrow;
             if (projectile.UpgradeLevel > 0) renderer.color = WeaponUpgradeVisuals.ColorFor(projectile.UpgradeLevel);
-            renderer.sortingOrder = 1100;
+            renderer.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(projectile.transform.position, 100);
         }
 
         private void Update()
@@ -114,7 +114,7 @@ namespace PersistentWorld.Combat
             }
             transform.position = owner.position + Vector3.up * .35f + (Vector3)direction * .3f;
             if (!PersistentWorld.Networking.NetworkVisualRegistry.Active) visual.sprite = frames[frame];
-            visual.sortingOrder = 1100 - Mathf.RoundToInt(transform.position.y * 100f);
+            visual.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(transform.position, 100);
         }
     }
 }

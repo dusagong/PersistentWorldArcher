@@ -30,7 +30,9 @@ namespace PersistentWorld.Editor
         private static Texture2D atlas;
 
         [MenuItem("Tools/Persistent World/Dungeon/Build Cave Two Geometry")]
-        public static void BuildGeometry()
+        public static void BuildGeometry() => BuildGeometry(true);
+
+        public static void BuildGeometry(bool capture)
         {
             SafeEdit();
             var setup=EditorSceneManager.GetSceneManagerSetup();
@@ -50,10 +52,11 @@ namespace PersistentWorld.Editor
                 Polygon(cavern,new(-28,-8),new(-21,-10),new(-16,-8),new(-12,-4),new(-12,7),new(-16,11),new(-24,12),new(-28,8));
                 Polygon(cavern,new(-14,-2),new(-10,-5),new(-9,-10),new(-5,-15),new(1,-16),new(9,-16),new(14,-13),new(16,-8),new(22,-7),new(26,-3),new(26,3),new(23,6),new(20,8),new(17,12),new(13,16),new(8,17),new(5,18),new(-2,18),new(-6,16),new(-7,12),new(-11,9),new(-14,7));
                 // The optional vein is a side pocket, not another large circular room.
-                Polygon(cavern,new(-1,-12),new(5,-12),new(6,-17),new(8,-20),new(7,-23),new(3,-25),new(-2,-24),new(-4,-21),new(-3,-17));
+                Polygon(cavern,new(-1,-12),new(5,-12),new(6,-17),new(8,-20),new(7,-22),new(3,-23.2f),new(-2,-22.7f),new(-4,-21),new(-3,-17));
                 Polygon(cavern,new(19,0),new(24,0),new(28,4),new(28,8),new(25,11),new(21,9),new(21,5),new(18,3));
                 Polygon(cavern,new(18,9),new(21,6),new(28,6),new(32,9),new(32,14),new(29,18),new(23,18),new(20,16),new(18,12));
-                Polygon(cavern,new(23,15),new(28,15),new(29,21),new(31,23),new(29,26),new(24,26),new(22,23));
+                // Shorten only the unused shelf behind the unchanged exit portal at (26,23).
+                Polygon(cavern,new(23,15),new(28,15),new(29,21),new(30,23),new(28.5f,24.8f),new(24,24.8f),new(22,23));
                 // A few deliberate rock masses shape the turns; no per-cell noise or round
                 // room generator. All encounter centres and their spawn lanes stay open.
                 Polygon(rock,new(-10,13),new(-6,13),new(-5,16),new(-2,17),new(-2,20),new(-10,20));
@@ -94,7 +97,7 @@ namespace PersistentWorld.Editor
                 actor.transform.position=Entrance;Object.DestroyImmediate(actor.GetComponent<NetworkActorContext>());
                 camera.gameObject.AddComponent<CameraFollow>().SetTarget(actor.transform);
                 EditorSceneManager.SaveScene(scene,ScenePath);AssetDatabase.SaveAssets();
-                CaptureGeometry();
+                if(capture)CaptureGeometry();
                 Debug.Log("CAVE_TWO_GEOMETRY_READY walkableCells="+floor.Count+" waterCells="+water.Count);
             }
             finally { if(!Application.isBatchMode)EditorSceneManager.RestoreSceneManagerSetup(setup); }
@@ -411,6 +414,7 @@ namespace PersistentWorld.Editor
         }
         private static void Prop(Transform root,Sprite sprite,Vector2 p,string label,bool collision=false)
         {
+            if(p.x>-6 && p.x<9 && p.y<-21)p.y+=1.3f; // Keep the mineral banks beside the trimmed grotto.
             bool rockArt=sprite.rect.height>=40&&sprite.rect.y>sprite.texture.height-160;
             bool moved=!CaveFloorBuilder.FitsOpenGround(sprite,p,cell=>cavern.Contains(cell)&&!rock.Contains(cell));
             collision|=moved&&rockArt;

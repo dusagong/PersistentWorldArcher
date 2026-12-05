@@ -22,7 +22,7 @@ namespace PersistentWorld.Editor
         private const string Art = "Assets/_Project/Art/Caves/";
         private const string Tiles = "Assets/_Project/EnvironmentTiles/Caves/";
         private const string ScenePath = "Assets/_Project/Scenes/CaveFloor1.unity";
-        private static readonly Vector2[] Centers = { new(-21,-2), new(-4,5), new(-5,18), new(12,-7), new(22,10) };
+        private static readonly Vector2[] Centers = { new(-21,-2), new(-4,5), new(-5,16), new(12,-7), new(22,10) };
         private static readonly Vector2[] Sizes = { new(12,10), new(14,12), new(10,8), new(16,12), new(16,14) };
         private static readonly HashSet<Vector2Int> floor = new();
 
@@ -55,7 +55,9 @@ namespace PersistentWorld.Editor
         }
 
         [MenuItem("Tools/Persistent World/Dungeon/Refresh Cave Visuals")]
-        public static void RefreshVisuals()
+        public static void RefreshVisuals() => RefreshVisuals(true);
+
+        public static void RefreshVisuals(bool pruneUnused)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Leave Play Mode before refreshing the cave.");
             for (int i=0;!Application.isBatchMode && i<SceneManager.sceneCount;i++)
@@ -82,11 +84,14 @@ namespace PersistentWorld.Editor
                 world.mapSpawns[(int)GameArea.CaveFloor1]=new Vector2(-25,-15)*MapScale;
                 EditorSceneManager.MarkSceneDirty(destination);EditorSceneManager.SaveScene(destination);
                 AssetDatabase.SaveAssets();
-                var used=new HashSet<string>(AssetDatabase.GetDependencies(new[]{ScenePath,NetworkGameBuild.ScenePath},true));
-                foreach(string id in AssetDatabase.FindAssets("",new[]{Tiles.TrimEnd('/')}))
+                if(pruneUnused)
                 {
-                    string path=AssetDatabase.GUIDToAssetPath(id);
-                    if(path.EndsWith(".asset") && !used.Contains(path)) AssetDatabase.DeleteAsset(path);
+                    var used=new HashSet<string>(AssetDatabase.GetDependencies(new[]{ScenePath,NetworkGameBuild.ScenePath},true));
+                    foreach(string id in AssetDatabase.FindAssets("",new[]{Tiles.TrimEnd('/')}))
+                    {
+                        string path=AssetDatabase.GUIDToAssetPath(id);
+                        if(path.EndsWith(".asset") && !used.Contains(path)) AssetDatabase.DeleteAsset(path);
+                    }
                 }
                 Debug.Log("CAVE_VISUALS_REFRESHED source and network cave only");
             }
@@ -257,7 +262,8 @@ namespace PersistentWorld.Editor
             }
             floor.Clear();
             // Hand-authored outlines retain the encounter route, with shelves, recesses and different silhouettes.
-            Chamber(new(-25,-15),new(-6.3f,0),new(-5.6f,-3.6f),new(-2.2f,-5.3f),new(2.6f,-5),new(5.8f,-2.8f),new(5.6f,.2f),new(3.7f,2.4f),new(1.8f,3.6f),new(-2,4.8f),new(-5.6f,2.8f));
+            // Trim the empty arrival tail, retaining the entry portal and the first approach.
+            Chamber(new(-25,-15),new(-4.8f,0),new(-4.2f,-2.8f),new(-2.2f,-3.3f),new(2.6f,-3.2f),new(5,-2.1f),new(5.6f,.2f),new(3.7f,2.4f),new(1.8f,3.6f),new(-2,4.8f),new(-5.6f,2.8f));
             Chamber(Centers[0],new(-7.2f,2.3f),new(-6.4f,0),new(-6.5f,-4.1f),new(-2,-5.8f),new(2.8f,-5.2f),new(6.6f,-3.1f),new(7.4f,.5f),new(5.5f,2.8f),new(2.7f,5.1f),new(-1.5f,5.6f),new(-4.7f,4.3f));
             Chamber(Centers[1],new(-8,-3.5f),new(-5.2f,-6),new(0,-6.4f),new(3,-5.4f),new(7,-3.8f),new(8.2f,-.5f),new(7.2f,2.3f),new(5.4f,5.8f),new(1,6.6f),new(-3,5.8f),new(-6.4f,6.5f),new(-8,3.4f),new(-7.2f,.5f));
             Chamber(Centers[2],new(-5.8f,-2),new(-3.8f,-4.1f),new(.3f,-4.8f),new(4.4f,-3.2f),new(5.4f,-.8f),new(4.3f,2.8f),new(1,4.3f),new(-1.2f,5),new(-3.3f,3.4f),new(-6,2.2f),new(-5.2f,0));
@@ -266,7 +272,8 @@ namespace PersistentWorld.Editor
             Chamber(new(22,22),new(-4.2f,-2.5f),new(-1.2f,-3.8f),new(2.3f,-3.4f),new(4.6f,-1.4f),new(4.1f,1.9f),new(1.8f,4.1f),new(-1.7f,4),new(-4.4f,1.2f));
             Passage(2.4f,new(-25,-15),new(-25,-9),new(-21,-9),new(-21,-2));
             Passage(2.4f,new(-21,-2),new(-13,-2),new(-13,5),new(-4,5));
-            Passage(1.9f,new(-4,5),new(-5,11),new(-5,18));
+            // The optional northern grotto keeps its encounter but loses two metres of approach.
+            Passage(1.9f,new(-4,5),new(-5,11),Centers[2]);
             Passage(2.4f,new(-4,5),new(8,5),new(8,-7),new(12,-7));
             Passage(2.4f,new(12,-7),new(25,-7),new(25,3),new(22,10));
             Passage(2.6f,new(22,10),new(22,22));
@@ -515,7 +522,7 @@ namespace PersistentWorld.Editor
             Patch(new(-28,-14),new(4,5),832,1088,.65f);
             Patch(new(-25,1),new(5,3),1152,864,.55f);
             Patch(new(-8,7),new(4,3),352,1088,.38f);
-            Patch(new(-5,20),new(5,3),352,1088,.4f);
+            Patch(new(-5,18),new(5,3),352,1088,.4f);
             Patch(new(6,-7),new(4,5),1312,1088,.58f);
             Patch(new(18,-11),new(5,3),1312,1088,.5f);
             Patch(new(19,14),new(4,3),832,1088,.55f);
@@ -617,6 +624,7 @@ namespace PersistentWorld.Editor
         }
         private static void Prop(Transform parent,Sprite sprite,Vector2 position,string name,bool collision)
         {
+            if(position.x<2 && position.y>=14)position.y-=2; // Follow the shortened optional grotto.
             position*=MapScale;
             position=PlaceOutsideWall(parent,sprite,position,floor.Contains,collision);
             var o=new GameObject(name);o.transform.SetParent(parent,false);o.transform.localPosition=position;

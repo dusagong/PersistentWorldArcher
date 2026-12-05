@@ -68,6 +68,12 @@ namespace PersistentWorld.World
         private void Draw()
         {
             if (body == null) body = GetComponent<SpriteRenderer>();
+            // World Awake disables this scene template before its later Animator Awake.
+            // Never let Draw re-enable it on a client; only the network puppet is visible.
+            if (!Puppet && PersistentWorld.Networking.NetworkGameWorld.Instance != null &&
+                !PersistentWorld.Networking.NetworkGameWorld.IsServerWorld &&
+                !PersistentWorld.Networking.NetworkVisualRegistry.Active)
+            { body.enabled = false; return; }
             Sprite[] frames = Frames(Sheet);
             if (frames == null || frames.Length == 0) { body.enabled = false; return; }
             float t = Loop ? Mathf.Repeat(Elapsed / Duration, 1) : Mathf.Clamp01(Elapsed / Duration);

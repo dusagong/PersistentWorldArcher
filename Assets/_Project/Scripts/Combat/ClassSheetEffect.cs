@@ -133,7 +133,7 @@ namespace PersistentWorld.Combat
             if (PersistentWorld.Networking.NetworkVisualRegistry.Active)
             {
                 if (!loop && Time.time - startedAt >= Frames(Id).Length * FrameDuration) { Destroy(gameObject); return; }
-                visual.sortingOrder = (Definition(Id).Ground ? 999 : 1100) - Mathf.RoundToInt(transform.position.y * 100);
+                visual.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(transform.position, Definition(Id).Ground ? -1 : 100);
                 UpdateArcherBackdrop(); return;
             }
             Sprite[] frames = Frames(Id);
@@ -141,7 +141,7 @@ namespace PersistentWorld.Combat
             if (!loop && FrameIndex >= frames.Length) { Destroy(gameObject); return; }
             FrameIndex %= frames.Length;
             visual.sprite = frames[FrameIndex];
-            visual.sortingOrder = (Definition(Id).Ground ? 999 : 1100) - Mathf.RoundToInt(transform.position.y * 100);
+            visual.sortingOrder = PersistentWorld.World.WorldDepthSort.OrderAt(transform.position, Definition(Id).Ground ? -1 : 100);
             UpdateArcherBackdrop();
         }
 
