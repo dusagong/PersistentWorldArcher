@@ -188,6 +188,37 @@ namespace PersistentWorld.Networking
             yield return new WaitForSeconds(.2f);
             if (!Check(Parties.Members[id].Area == GameArea.Field2 && Vector2.Distance(actor.transform.position, GateArrival(GameArea.CaveFloor1, GameArea.Field2)) < .1f &&
                 !CaveFloor.Active && !CaveSecondFloor.Active && Parties.RoomParty(GameArea.CaveFloor1) == 0, "cave exit returns entrance and releases both floors")) yield break;
+            if (!Check(CaveBossRoom != null && CaveBossRoom.Ready, "third floor boss room ready")) yield break;
+            Teleport(id, GameArea.Field2, (Vector2)caveGate.transform.position - Origin(GameArea.Field2)); UsePortal(id, caveGate);
+            Teleport(id, GameArea.CaveFloor1, (Vector2)nextGate.transform.position - Origin(GameArea.CaveFloor1)); UsePortal(id, nextGate);
+            var thirdGate = maps[(int)GameArea.CaveFloor2].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CaveNext");
+            Teleport(id, GameArea.CaveFloor2, (Vector2)thirdGate.transform.position - Origin(GameArea.CaveFloor2)); UsePortal(id, thirdGate);
+            actor.Health.Invulnerable = true;
+            yield return new WaitForSeconds(.2f);
+            if (!Check(Parties.Members[id].Area == GameArea.CaveFloor3 && CaveBossRoom.Active && CaveBossRoom.PartySize == 1, "party enters third floor boss")) yield break;
+            var thirdSnapshot = Capture(GameArea.CaveFloor3, FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None), FindObjectsByType<LineRenderer>(FindObjectsSortMode.None));
+            if (!Check(thirdSnapshot.abyss != null && thirdSnapshot.abyss.visible && thirdSnapshot.bossMax > 0 && !string.IsNullOrEmpty(thirdSnapshot.bossTitle), "third floor boss visuals and HP snapshot")) yield break;
+            var retreat = maps[(int)GameArea.CaveFloor3].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CavePrevious");
+            Teleport(id, GameArea.CaveFloor3, (Vector2)retreat.transform.position - Origin(GameArea.CaveFloor3)); UsePortal(id, retreat);
+            yield return new WaitForSeconds(.2f);
+            if (!Check(Parties.Members[id].Area == GameArea.CaveFloor2 && !CaveBossRoom.Active && CaveFloor.Active && CaveSecondFloor.Active, "third floor retreat preserves prior floors")) yield break;
+            Teleport(id, GameArea.CaveFloor2, (Vector2)thirdGate.transform.position - Origin(GameArea.CaveFloor2)); UsePortal(id, thirdGate);
+            actor.Health.Invulnerable = true;
+            yield return new WaitForSeconds(.2f);
+            var abyssHealth = CaveBossRoom.boss.Health;
+            if (!Check(CaveBossRoom.Active && !abyssHealth.IsDead && abyssHealth.Current == abyssHealth.Maximum, "third floor re-entry starts fresh boss")) yield break;
+            int beforeReward = starting.GetCount(ItemCatalog.MaterialThree);
+            abyssHealth.Invulnerable = false; abyssHealth.TryDamage(1000000, Faction.Player, actor.gameObject);
+            if (!Check(CaveBossRoom.Cleared && starting.GetCount(ItemCatalog.MaterialThree) == beforeReward + 1 && bossResultArea == GameArea.CaveFloor3 && bossResult != null && bossResult.showAt > Time.unscaledTimeAsDouble, "third floor grants material three and delays result until death finishes")) yield break;
+            abyssHealth.TryDamage(1000000, Faction.Player, actor.gameObject);
+            if (!Check(starting.GetCount(ItemCatalog.MaterialThree) == beforeReward + 1, "third floor reward does not duplicate")) yield break;
+            SaveCharacter(characters[id]);
+            var bossSave = JsonUtility.FromJson<CharacterSave>(System.IO.File.ReadAllText(characters[id].Path));
+            if (!Check(InventorySaveStore.Decode(bossSave.inventories[(int)actor.Loadout.Class]).Inventory.GetCount(ItemCatalog.MaterialThree) == beforeReward + 1, "third floor reward persists in actual character save")) yield break;
+            yield return new WaitForSeconds(AbyssBossController.DeathDuration + .2f);
+            Teleport(id, GameArea.CaveFloor3, (Vector2)retreat.transform.position - Origin(GameArea.CaveFloor3)); UsePortal(id, retreat);
+            yield return new WaitForSeconds(.2f);
+            if (!Check(Parties.Members[id].Area == GameArea.Field2 && !CaveFloor.Active && !CaveSecondFloor.Active && !CaveBossRoom.Active && Parties.RoomParty(GameArea.CaveFloor3) == 0, "third floor victory exit releases whole dungeon")) yield break;
             Debug.Log("PWA_QUEST_RUNTIME_OK");
             yield return new WaitForSeconds(2); Application.Quit(0);
         }

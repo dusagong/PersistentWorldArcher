@@ -38,6 +38,7 @@ try {
     ClientCase 'RestoreWarrior' 'restore' $persistentKey 2 1
     $legacy = Get-Content -LiteralPath $saved[0].FullName -Raw | ConvertFrom-Json
     $legacy.PSObject.Properties.Remove('starterSuppliesGiven')
+    $legacy.PSObject.Properties.Remove('pendingBossMaterials')
     $legacyInventory = $legacy.inventories[1] | ConvertFrom-Json
     $potionIds = @($legacy.potionSlots[0], $legacy.potionSlots[1])
     $legacyInventory.inventory = @($legacyInventory.inventory | Where-Object { $_.id -notin $potionIds })

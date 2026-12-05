@@ -50,7 +50,7 @@ namespace PersistentWorld.Networking
             !HasArgument("-pwa-probe");
         public string PlayerName(ulong id) => names.TryGetValue(id, out string value) ? value : "Player " + id;
         // The town assets change the shared render registry's texture indices.
-        public const int Protocol = 11; // 11: 던전 1·2층 맵 바인딩이 없는 이전 클라이언트의 입장을 차단
+        public const int Protocol = 12; // 12: 던전 3층 맵과 AbyssFrame이 없는 이전 클라이언트의 입장을 차단
         private const int CooperativePacketQueueSize = 1024;
         [Serializable] private sealed class Ticket { public int protocol, selected; public string code, name, characterKey, mode; }
 
