@@ -70,16 +70,10 @@ namespace PersistentWorld.Player
         {
             if (Sprites.TryGetValue(path, out Sprite sprite) && sprite != null) return sprite;
             Texture2D texture = Resources.Load<Texture2D>(path);
-            if (texture == null || !texture.isReadable) return null;
-            Color32[] pixels = texture.GetPixels32();
-            int minX = texture.width, minY = texture.height, maxX = -1, maxY = -1;
-            for (int y = 0; y < texture.height; y++)
-                for (int x = 0; x < texture.width; x++)
-                    if (pixels[y * texture.width + x].a > 8)
-                    {
-                        minX = Mathf.Min(minX, x); minY = Mathf.Min(minY, y);
-                        maxX = Mathf.Max(maxX, x); maxY = Mathf.Max(maxY, y);
-                    }
+            if (!ServerSpriteAlpha.Available(texture)) return null;
+            var pixels = ServerSpriteAlpha.Read(texture);
+            RectInt opaque = pixels.Bounds(new RectInt(0, 0, texture.width, texture.height));
+            int minX = opaque.xMin, minY = opaque.yMin, maxX = opaque.xMax - 1, maxY = opaque.yMax - 1;
             if (maxX < minX) return null;
             sprite = Sprite.Create(texture, new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1),
                 new Vector2(.5f, 0), 100, 0, SpriteMeshType.FullRect);

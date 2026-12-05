@@ -102,7 +102,7 @@ namespace PersistentWorld.Player
             Texture2D texture = Resources.Load<Texture2D>("Characters/FourDirection/" + character + name);
             int columns = name == "Locomotion" ? 9 : 8, rows = name == "Actions" ? 8 : 4;
             SheetLayout layout = Layout(character + name);
-            if (texture == null || !texture.isReadable || layout == null || layout.width != texture.width ||
+            if (!ServerSpriteAlpha.Available(texture) || layout == null || layout.width != texture.width ||
                 layout.height != texture.height || layout.columns != columns || layout.rows != rows ||
                 layout.frames == null || layout.frames.Length != columns * rows)
             {
@@ -115,7 +115,7 @@ namespace PersistentWorld.Player
                 originalHeight = original != null && original.Length > 0 ? original[0].bounds.size.y : 1.2f;
                 Heights[character] = originalHeight;
             }
-            Color32[] pixels = texture.GetPixels32();
+            var pixels = ServerSpriteAlpha.Read(texture);
             int referenceHeight = 0;
             int[] bottoms = new int[columns * rows];
             Rect[] cells = new Rect[columns * rows];
@@ -130,11 +130,9 @@ namespace PersistentWorld.Player
                 int x = Mathf.RoundToInt(rect.x), y = Mathf.RoundToInt(rect.y);
                 int width = Mathf.RoundToInt(rect.width), height = Mathf.RoundToInt(rect.height);
                 cells[i] = rect;
-                int bottom = height, top = -1;
-                for (int py = 0; py < height; py++)
-                    for (int px = 0; px < width; px++)
-                        if (pixels[(y + py) * texture.width + x + px].a >= 96)
-                        { bottom = Mathf.Min(bottom, py); top = Mathf.Max(top, py); }
+                RectInt opaque = pixels.Bounds(new RectInt(x, y, width, height), true);
+                int bottom = opaque.height > 0 ? opaque.yMin - y : height;
+                int top = opaque.height > 0 ? opaque.yMax - y - 1 : -1;
                 bottoms[i] = top >= bottom ? bottom : 0;
                 // Use the first (ready) pose in each direction, not an arm raised overhead.
                 if (top >= bottom && i < columns * 4 && i % columns == 0)

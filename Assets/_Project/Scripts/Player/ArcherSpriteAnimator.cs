@@ -128,19 +128,16 @@ namespace PersistentWorld.Player
             int columns = type == CharacterClass.Warrior ? 11 : 4;
             int rows = type == CharacterClass.Warrior ? 1 : type == CharacterClass.Healer ? 3 : 2;
             Texture2D texture = Resources.Load<Texture2D>("Characters/" + type + "Run");
-            if (texture == null || !texture.isReadable) return null;
+            if (!ServerSpriteAlpha.Available(texture)) return null;
             int width = texture.width / columns, height = texture.height / rows;
-            Color32[] pixels = texture.GetPixels32();
+            var pixels = ServerSpriteAlpha.Read(texture);
             frames = new Sprite[columns * rows];
             float ppu = PixelsPerUnit(texture, columns);
             for (int i = 0; i < frames.Length; i++)
             {
                 int x = i % columns * width, y = (rows - 1 - i / columns) * height;
-                int minX = x + width, minY = y + height, maxX = x - 1, maxY = y - 1;
-                for (int py = y; py < y + height; py++)
-                    for (int px = x; px < x + width; px++)
-                        if (pixels[py * texture.width + px].a > 8)
-                        { minX = Mathf.Min(minX, px); minY = Mathf.Min(minY, py); maxX = Mathf.Max(maxX, px); maxY = Mathf.Max(maxY, py); }
+                RectInt opaque = pixels.Bounds(new RectInt(x, y, width, height));
+                int minX = opaque.xMin, minY = opaque.yMin, maxX = opaque.xMax - 1, maxY = opaque.yMax - 1;
                 Rect rect;
                 if (maxX < minX) rect = new Rect(x, y, width, height);
                 else

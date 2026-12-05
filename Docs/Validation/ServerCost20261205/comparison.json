@@ -1,0 +1,61 @@
+{
+  "baseline": {
+    "label": "baseline-repeat",
+    "image": "pwa-cooperative-test:baseline-cost-20261205",
+    "clientsPassed": 4,
+    "source": "Docs/Validation/ServerCost20261205/baseline.json",
+    "idle": {
+      "seconds": 29.3777623,
+      "cpuVcpu": 0.15903127516284657,
+      "workingMiB": 756.8510416666667,
+      "anonMiB": 750.83046875,
+      "monthlyCpuRamUsd": 10.571748957032973
+    },
+    "combat": {
+      "seconds": 153.0806457,
+      "cpuVcpu": 0.6547670186630262,
+      "workingMiB": 770.474609375,
+      "anonMiB": 764.2415012668919,
+      "monthlyCpuRamUsd": 20.61950648043826
+    }
+  },
+  "optimized": {
+    "label": "optimized-final",
+    "image": "pwa-cooperative-test:local",
+    "clientsPassed": 4,
+    "source": "Docs/Validation/ServerCost20261205/optimized.json",
+    "idle": {
+      "seconds": 29.3134941,
+      "cpuVcpu": 0.034401255495502325,
+      "workingMiB": 692.91484375,
+      "anonMiB": 686.8875,
+      "monthlyCpuRamUsd": 7.454771630906141
+    },
+    "combat": {
+      "seconds": 153.2274677,
+      "cpuVcpu": 0.6112828620478468,
+      "workingMiB": 708.4244087837837,
+      "anonMiB": 702.1186655405405,
+      "monthlyCpuRamUsd": 19.14386435798607
+    }
+  },
+  "change": {
+    "idle": {
+      "cpuReductionPercent": 78.36824520191028,
+      "workingMemoryReductionPercent": 8.44765936714209,
+      "resourceScenarioReductionPercent": 29.484027087620433
+    },
+    "combat": {
+      "cpuReductionPercent": 6.641164777048503,
+      "workingMemoryReductionPercent": 8.053503624415425,
+      "resourceScenarioReductionPercent": 7.156534633125833
+    }
+  },
+  "caveats": [
+    "Local Docker cgroup samples, not production invoices.",
+    "Linux file cache excluded from working memory.",
+    "Sampling docker exec adds a small equal overhead.",
+    "Combat uses the same clients and scenario, with randomized combat, not an identical replay.",
+    "Monthly amounts are 24/7 CPU/RAM scenarios, not a billing forecast."
+  ]
+}

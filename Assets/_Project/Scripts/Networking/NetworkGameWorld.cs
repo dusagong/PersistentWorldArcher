@@ -137,6 +137,8 @@ namespace PersistentWorld.Networking
 #if UNITY_SERVER && !UNITY_EDITOR
             server = true;
 #endif
+            if (server && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                ServerSpriteAlpha.Prepare(assets);
             gameCamera.enabled = !server;
             PrepareProgress(server);
             foreach (Transform map in maps)
@@ -222,8 +224,16 @@ namespace PersistentWorld.Networking
         }
         public Transform NearestLivingPlayer(Vector2 position)
         {
-            return Actors.Values.Where(p => p != null && !p.Health.IsDead && SameArea(position, p.transform.position))
-                .OrderBy(p => Vector2.SqrMagnitude((Vector2)p.transform.position - position)).FirstOrDefault()?.transform;
+            Transform nearest = null;
+            float distance = float.PositiveInfinity;
+            foreach (ArcherController actor in Actors.Values)
+            {
+                if (actor == null || actor.Health.IsDead || !SameArea(position, actor.transform.position)) continue;
+                float squared = ((Vector2)actor.transform.position - position).sqrMagnitude;
+                if (squared >= distance) continue;
+                distance = squared; nearest = actor.transform;
+            }
+            return nearest;
         }
         public void Input(ulong id, Vector2 movement, Vector2 aim, Vector2 target, int buttons)
         {
@@ -501,6 +511,9 @@ namespace PersistentWorld.Networking
                 return;
             }
             if (!manager.IsServer) return;
+            // Keep accepting connections while empty; no simulation/network interval changes for active play.
+            int serverRate = Actors.Count == 0 ? 10 : 60;
+            if (Application.targetFrameRate != serverRate) Application.targetFrameRate = serverRate;
             QuestTick();
             if (Time.unscaledTime >= nextSave)
             {
@@ -534,6 +547,8 @@ namespace PersistentWorld.Networking
             recentHits.RemoveAll(hit => Time.unscaledTimeAsDouble - hit.time > 1);
             // 늑대 이펙트는 아주 잦아서 짧게만 들고 있는다 (화면 정보는 0.1초마다 빠짐없이 가므로 충분하다)
             recentEffects.RemoveAll(effect => Time.unscaledTimeAsDouble - effect.time > (effect.kind == EffectFrame.WolfFx ? .5 : 1));
+            if (Actors.Count == 0) return;
+            long tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
             var renderers = FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
             var lineRenderers = FindObjectsByType<LineRenderer>(FindObjectsSortMode.None);
             var frames = new GameFrame[maps.Length];
@@ -563,12 +578,17 @@ namespace PersistentWorld.Networking
                     frame.inviterName = Parties.Members[invitation.From].Name;
                     frame.inviteRemaining = (float)(invitation.Expires - Time.unscaledTime);
                 }
-                byte[] data = Compress(JsonUtility.ToJson(frame));
+                long encodeStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                string json = JsonUtility.ToJson(frame);
+                long zipStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                byte[] data = Compress(json);
+                ProfileFrame(encodeStart, zipStart, data.Length);
                 if (data.Length > 100000) { Debug.LogWarning("Game frame exceeded bandwidth limit."); continue; }
                 using FastBufferWriter writer = new FastBufferWriter(data.Length + 4, Allocator.Temp);
                 writer.WriteValueSafe(data.Length); writer.WriteBytesSafe(data);
                 manager.CustomMessagingManager.SendNamedMessage("GameFrame", recipient, writer, NetworkDelivery.ReliableFragmentedSequenced);
             }
+            ProfileTick(tickStart);
         }
         private void ResetBoss()
         {

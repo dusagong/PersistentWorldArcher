@@ -24,6 +24,7 @@ namespace PersistentWorld.Editor
         public static void Prepare()
         {
             GameAudioBuilder.Generate();
+            ServerSpriteAlphaBuild.Bake();
             const string materials = "Assets/Cainos/Pixel Art Top Down - Basic/Material/";
             foreach (string name in new[] { "MT Tileset", "MT Shadow" })
             {
