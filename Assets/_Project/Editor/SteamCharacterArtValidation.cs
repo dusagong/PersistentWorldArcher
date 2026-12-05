@@ -1,0 +1,67 @@
+using System;
+using System.Reflection;
+using PersistentWorld.Networking;
+using PersistentWorld.Player;
+using PersistentWorld.World;
+using UnityEngine;
+
+namespace PersistentWorld.Editor
+{
+    public static class SteamCharacterArtValidation
+    {
+        private static int checks;
+        private static void Check(bool value, string label)
+        { if (!value) throw new InvalidOperationException("STEAM_ART_FAILED " + label); checks++; }
+        public static void BuildReview() { Run(); QuestValidation.BuildReview(); }
+        public static void Run()
+        {
+            checks = 0;
+            foreach (CharacterClass type in Enum.GetValues(typeof(CharacterClass)))
+            {
+                foreach (string suffix in new[] { "Front", "Back", "Side", "Dodge" })
+                {
+                    Sprite[] frames = SteamCharacterArt.Frames(type + suffix);
+                    int expected = suffix == "Dodge" ? 12 : type == CharacterClass.Archer ? 10 : 9;
+                    Check(frames != null && frames.Length == expected, type + suffix + " full authored sequence");
+                    foreach (Sprite frame in frames)
+                    {
+                        Check(frame.texture.name == type + suffix && frame.rect.width > 0 && frame.rect.height > 0, "nonempty source frame");
+                        Check(Mathf.Abs(frame.bounds.min.y) < .001f && frame.pixelsPerUnit == frames[0].pixelsPerUnit, "ground pivot and constant clip scale");
+                    }
+                }
+                foreach (int direction in new[] { 0, 1, 2, 3 })
+                {
+                    string sheet = type + (direction == 0 ? "Front" : direction == 2 ? "Back" : "Side");
+                    Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.Walk, direction, .2f).texture.name == sheet, "WASD sheet mapping");
+                    Check(SteamCharacterArt.Flip(type, CharacterMotion.Walk, direction) == (direction == 1), "left-only mirror");
+                    Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.BasicAttack, direction, .1f).texture.name == sheet, "attacks preserve new character identity");
+                    Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.Dodge, direction, 10).name.EndsWith("_11"), "dodge reaches final frame without wrapping");
+                }
+                Type poseType = typeof(NetworkGameWorld).Assembly.GetType("PersistentWorld.Networking.NetworkCharacterPose");
+                var pose = Activator.CreateInstance(poseType, true);
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var observe = poseType.GetMethod("Observe", flags);
+                var sample = poseType.GetMethod("Sprite", flags);
+                PlayerFrame before = new PlayerFrame { character = (int)type, hp = 100, position = Vector2.zero };
+                PlayerFrame after = new PlayerFrame { character = (int)type, hp = 100, position = Vector2.left * .1f };
+                observe.Invoke(pose, new object[] { before, Vector2.left, 0, 1f });
+                observe.Invoke(pose, new object[] { after, Vector2.left, 0, 1.1f });
+                var online = (Sprite)sample.Invoke(pose, new object[] { 1.1f });
+                Check(online.texture.name == type + "Side" && (bool)poseType.GetProperty("FlipX", flags).GetValue(pose), "online left walk uses same art and mirror");
+            }
+            Sprite[] guide = SteamCharacterArt.Frames("GuideIdle");
+            Check(guide != null && guide.Length == 28, "guide entire 28-frame sequence");
+            var npc = new GameObject("Guide art validation");
+            try
+            {
+                npc.AddComponent<SpriteRenderer>(); npc.AddComponent<NpcDialogue>();
+                var loop = npc.AddComponent<LoopingSprite>();
+                typeof(LoopingSprite).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(loop, null);
+                Check(npc.GetComponent<SpriteRenderer>().sprite.texture.name == "GuideIdle", "existing guide NPC selects new art");
+                Check(npc.GetComponent<NpcDialogue>().Prompt.Contains("Village Guide"), "NPC interaction remains present");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(npc); }
+            Debug.Log("PWA_STEAM_ART_VALIDATION_OK checks=" + checks);
+        }
+    }
+}

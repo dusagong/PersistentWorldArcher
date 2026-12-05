@@ -75,6 +75,8 @@ namespace PersistentWorld.Player
 
         public static Sprite Frame(CharacterClass character, CharacterMotion motion, int direction, float elapsed, bool holding = false)
         {
+            Sprite replacement = SteamCharacterArt.Frame(character, motion, direction, elapsed);
+            if (replacement != null) return replacement;
             string sheet = motion <= CharacterMotion.Dodge ? "Locomotion" : motion >= CharacterMotion.Special ? "Special" : "Actions";
             Atlas atlas = Load(character, sheet);
             if (atlas == null) return null;

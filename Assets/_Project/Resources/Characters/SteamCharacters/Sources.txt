@@ -1,0 +1,19 @@
+2026-12-05 user-supplied replacement art
+
+Warrior: Worrior.zip (source spelling preserved here)
+Healer: Healer.zip
+Archer: Archer.zip
+GuideIdle: KakaoTalk_20261203_045324729.png
+
+Class PNG bytes are copied without changes. The guide atlas exceeds the headless 8192-pixel limit:
+its 7x4 cells are repacked into 4x7 with identical RGBA pixels in every frame (verified all 28).
+Filename prefixes are matched without case sensitivity; numeric suffixes do not select motions.
+front -> Front (S/down), back -> Back (W/up), side -> Side (D/right, mirrored for A/left), avo -> Dodge.
+Unprefixed numeric files and the extra Healer GIF are not motion mappings and are not imported.
+
+Grids: Archer Front/Back/Side 5x2; Warrior and Healer Front/Back/Side 3x3;
+all Dodge 4x3; GuideIdle 4x7. Frame order: left to right, then top to bottom.
+The sprite slicing trims transparent margins, aligns the feet, and uses one scale per clip.
+Attack/skill bodies retain the new directional ready pose; existing weapon and skill effects remain.
+LoopingSprite switches the existing NpcDialogue guide to the 28-frame idle sequence.
+ServerSpriteAlphaBuild includes the source cells so the dedicated server can release CPU pixels.

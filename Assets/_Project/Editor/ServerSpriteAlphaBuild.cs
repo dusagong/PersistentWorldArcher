@@ -59,6 +59,7 @@ namespace PersistentWorld.Editor
                 foreach (Cell cell in layout.frames) cells.Add((new RectInt(cell.x, cell.y, cell.width, cell.height), true));
             }
             var grid = Grids().TryGetValue(texture.name, out var found) ? found : (columns: 1, rows: 1);
+            if (source.Contains("/SteamCharacters/")) grid = PersistentWorld.Player.SteamCharacterArt.Grid(texture.name);
             if (source.Contains("/Boss/Abyss/"))
             { string name = texture.name; grid = (name == "side03" || name == "Directions" ? 4 : 6, name == "back05" || name == "side03" ? 3 : name == "front08" || name == "Directions" ? 4 : 6); }
             foreach (string character in new[] { "Archer", "Warrior", "Healer" })

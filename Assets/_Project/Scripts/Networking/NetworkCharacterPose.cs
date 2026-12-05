@@ -12,6 +12,7 @@ namespace PersistentWorld.Networking
         private float actionAt, dodgeAt;
         private Vector2 movement, aim, actionAim;
         private int facing, comboEffect;
+        internal bool FlipX { get; private set; }
 
         internal void Observe(PlayerFrame player, Vector2 visualAim, int latestComboEffect, float now)
         {
@@ -68,6 +69,7 @@ namespace PersistentWorld.Networking
                 motion = CharacterMotion.Dodge; elapsed = now - dodgeAt; holding = false;
                 facing = FourDirectionCharacterArt.Face(moving ? movement.normalized : aim, facing);
             }
+            FlipX = SteamCharacterArt.Flip(character, motion, facing);
             return FourDirectionCharacterArt.Frame(character, motion, facing, elapsed, holding);
         }
     }

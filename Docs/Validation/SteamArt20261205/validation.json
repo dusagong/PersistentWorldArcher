@@ -1,0 +1,109 @@
+{
+  "protocol": 13,
+  "classSources": [
+    {
+      "sourceArchive": "Worrior.zip",
+      "sourceEntry": "avo_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/WarriorDodge.png",
+      "sha256": "FD829570656CC4B19462E75EA97608AF73B5D39EE3DA0E055E3C29642D4E5323",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Worrior.zip",
+      "sourceEntry": "back_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/WarriorBack.png",
+      "sha256": "427EDCF58A1B595737EF8F01721ACA6FED9F7F9E39A5C670F4F2F4995921F797",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Worrior.zip",
+      "sourceEntry": "front_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/WarriorFront.png",
+      "sha256": "9460632F67EE135BB6DBD97C9C79BE2D84BAB7D17C9181AC7E967DBDD9631DB7",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Worrior.zip",
+      "sourceEntry": "side_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/WarriorSide.png",
+      "sha256": "655CCA22B90D80BE6A9F9AFF327EDCE2F1F906A61D22E46E8DC9BB316F007492",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Healer.zip",
+      "sourceEntry": "avo_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/HealerDodge.png",
+      "sha256": "E9C7B72B6AE109205B8DEBE04F7E0BEAB0BCD2986A8389252B151ABC7F81EFD8",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Healer.zip",
+      "sourceEntry": "back_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/HealerBack.png",
+      "sha256": "28FF9BF4EB658B5C65B9CAD7A0E2FB8CFCB8D0BA8A3FDFD1E5EDF09FCDA40B68",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Healer.zip",
+      "sourceEntry": "front_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/HealerFront.png",
+      "sha256": "4B0B498AF7659A6262AA92E42D02B0B0D5CFF9FE364CE25274188CA2164B62CB",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Healer.zip",
+      "sourceEntry": "side_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/HealerSide.png",
+      "sha256": "B3D7749C0357AFA88A3C805556E6BAFDE7602336DA8CED7DD8ACBDD812C32A1B",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Archer.zip",
+      "sourceEntry": "avo_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/ArcherDodge.png",
+      "sha256": "EA2C8A3E0E0CE7C4DAF5FF1A3727928291E6B95370FD833E83844ACDA7520747",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Archer.zip",
+      "sourceEntry": "Back_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/ArcherBack.png",
+      "sha256": "CDC9EE7D96A489A0CA092D47AE8F8CD241BAECBED0C6C2919D9BBC97F58EEE59",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Archer.zip",
+      "sourceEntry": "Front_02.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/ArcherFront.png",
+      "sha256": "DDF6776732CA7057FF69C1F34349FFA869F401C9CA8F53043F5432F87F44FACD",
+      "bytesIdentical": true
+    },
+    {
+      "sourceArchive": "Archer.zip",
+      "sourceEntry": "Side_03.png",
+      "destination": "Assets/_Project/Resources/Characters/SteamCharacters/ArcherSide.png",
+      "sha256": "FB72281AD696AF7B6AF3E7F9E40D90A5781FACE2494CB6A1BD59F703F06C05B8",
+      "bytesIdentical": true
+    }
+  ],
+  "guide": {
+    "importGrid": "4x7",
+    "frames": 28,
+    "sourceGrid": "7x4",
+    "source": "KakaoTalk_20261203_045324729.png",
+    "rgbaAllFramesIdentical": true
+  },
+  "checks": {
+    "serverAlphaBounds": 1935,
+    "serverGeometryFrames": 513,
+    "quest": 131,
+    "party": 43,
+    "steamArt": 306
+  },
+  "manual": "Online Warrior W/A/D, dodge, Archer and Healer class changes, looping guide verified; test game closed",
+  "logs": [
+    "SteamArt-BuildFinal.log",
+    "SteamArt-Geometry.log",
+    "SteamArt-ManualVisible.log"
+  ]
+}

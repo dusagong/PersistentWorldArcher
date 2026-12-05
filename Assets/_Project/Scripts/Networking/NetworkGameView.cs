@@ -99,7 +99,7 @@ namespace PersistentWorld.Networking
                     Vector2 aim = CharacterAim(player, frame, out int comboEffect);
                     pose.Observe(player, aim, comboEffect, Time.unscaledTime);
                     Sprite directional = pose.Sprite(Time.unscaledTime);
-                    if (directional != null) { body.sprite = directional; body.flipX = false; }
+                    if (directional != null) { body.sprite = directional; body.flipX = pose.FlipX; }
                 }
             foreach (var pair in actors) if (!visible.Contains(pair.Key))
                 pair.Value.enabled = targets[pair.Key].swordSwing && Time.unscaledTime - born[pair.Key] < PersistentWorld.Combat.SwordSwingEffect.Duration;
@@ -165,7 +165,7 @@ namespace PersistentWorld.Networking
                 if (characterPoses.TryGetValue(pair.Key, out NetworkCharacterPose pose))
                 {
                     Sprite directional = pose.Sprite(Time.unscaledTime);
-                    if (directional != null) { pair.Value.sprite = directional; pair.Value.flipX = false; }
+                    if (directional != null) { pair.Value.sprite = directional; pair.Value.flipX = pose.FlipX; }
                 }
             }
             foreach (int id in finished) reactions.Remove(id);

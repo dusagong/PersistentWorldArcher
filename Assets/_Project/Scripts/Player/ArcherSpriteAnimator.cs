@@ -119,7 +119,7 @@ namespace PersistentWorld.Player
             }
             Sprite frame = FourDirectionCharacterArt.Frame(loadedClass, motion, facing, elapsed, holding);
             if (frame == null) return false;
-            visual.sprite = frame; visual.flipX = false;
+            visual.sprite = frame; visual.flipX = SteamCharacterArt.Flip(loadedClass, motion, facing);
             return true;
         }
 

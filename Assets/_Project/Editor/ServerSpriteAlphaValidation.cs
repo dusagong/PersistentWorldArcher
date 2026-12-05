@@ -62,6 +62,7 @@ namespace PersistentWorld.Editor
             }
             Clear(typeof(ArcherSpriteAnimator), "Runs"); Clear(typeof(ArcherSpriteAnimator), "Dashes");
             Clear(typeof(FourDirectionCharacterArt), "Atlases"); Clear(typeof(FourDirectionCharacterArt), "Heights");
+            Clear(typeof(SteamCharacterArt), "Sheets");
             Clear(typeof(PlayerDeathVisual), "Sprites");
             ServerSpriteAlpha.Prepare(AssetDatabase.LoadAssetAtPath<NetworkGameAssets>(NetworkGameBuild.Folder + "/NetworkGameAssets.asset"));
             foreach (var cell in geometry)

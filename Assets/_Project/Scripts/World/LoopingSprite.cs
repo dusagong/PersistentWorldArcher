@@ -11,7 +11,20 @@ namespace PersistentWorld.World
 
         private SpriteRenderer visual;
 
-        private void Awake() => visual = GetComponent<SpriteRenderer>();
+        private void Awake()
+        {
+            visual = GetComponent<SpriteRenderer>();
+            if (GetComponent<NpcDialogue>() != null)
+            {
+                Sprite[] replacement = PersistentWorld.Player.SteamCharacterArt.Frames("GuideIdle");
+                if (replacement != null)
+                {
+                    frames = replacement;
+                    visual.sprite = frames[0]; visual.color = Color.white; visual.flipX = false;
+                    secondsPerFrame = .11f;
+                }
+            }
+        }
 
         private void Update()
         {
