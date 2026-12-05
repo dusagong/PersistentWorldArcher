@@ -1,0 +1,76 @@
+{
+  "baseline": {
+    "label": "network-baseline",
+    "image": "pwa-cooperative-test:optimized-cost-20261205",
+    "clientsPassed": 4,
+    "source": "Docs/Validation/NetworkRework20261205/baseline.json",
+    "idle": {
+      "seconds": 29.3666662,
+      "cpuVcpu": 0.0360608178261651,
+      "workingMiB": 767.5083333333333,
+      "anonMiB": 686.6497395833334,
+      "monthlyCpuRamUsd": 8.216414924231636,
+      "egressKiBPerSecond": 0.0,
+      "monthlyEgressUsd": 0.0,
+      "monthlyResourceScenarioUsd": 8.216414924231636
+    },
+    "combat": {
+      "seconds": 153.0817782,
+      "cpuVcpu": 0.6317168910440577,
+      "workingMiB": 783.5903188344595,
+      "anonMiB": 702.3732052364865,
+      "monthlyCpuRamUsd": 20.286587028248924,
+      "egressKiBPerSecond": 300.8801383361674,
+      "monthlyEgressUsd": 39.929923510648116,
+      "monthlyResourceScenarioUsd": 60.21651053889704
+    }
+  },
+  "optimized": {
+    "label": "network-rework",
+    "image": "pwa-cooperative-test:network-rework-20261205",
+    "clientsPassed": 4,
+    "source": "Docs/Validation/NetworkRework20261205/optimized.json",
+    "idle": {
+      "seconds": 29.5099569,
+      "cpuVcpu": 0.010656640437180714,
+      "workingMiB": 238.32473958333333,
+      "anonMiB": 232.73802083333334,
+      "monthlyCpuRamUsd": 2.5405228437371035,
+      "egressKiBPerSecond": 0.0,
+      "monthlyEgressUsd": 0.0,
+      "monthlyResourceScenarioUsd": 2.5405228437371035
+    },
+    "combat": {
+      "seconds": 153.1583772,
+      "cpuVcpu": 0.31244144051951994,
+      "workingMiB": 253.43976984797297,
+      "anonMiB": 247.5466110641892,
+      "monthlyCpuRamUsd": 8.72382656281201,
+      "egressKiBPerSecond": 70.11023440487655,
+      "monthlyEgressUsd": 9.304357251964928,
+      "monthlyResourceScenarioUsd": 18.028183814776938
+    }
+  },
+  "change": {
+    "idle": {
+      "cpuReductionPercent": 70.44814543987286,
+      "workingMemoryReductionPercent": 68.94825381917677,
+      "resourceScenarioReductionPercent": 69.07991055509306
+    },
+    "combat": {
+      "cpuReductionPercent": 50.54090765198023,
+      "workingMemoryReductionPercent": 67.65659761787914,
+      "resourceScenarioReductionPercent": 56.99707126356866,
+      "egressReductionPercent": 76.69828430930067,
+      "includingEgressScenarioReductionPercent": 70.06106190239704
+    }
+  },
+  "caveats": [
+    "Local Docker cgroup samples, not production invoices.",
+    "Linux file cache excluded from working memory.",
+    "Sampling docker exec adds a small equal overhead.",
+    "Combat uses the same clients and scenario, with randomized combat, not an identical replay.",
+    "Monthly amounts are 24/7 CPU/RAM scenarios, not a billing forecast.",
+    "Protocol 12 baseline and protocol 13 rebuild use the same soak input logic, not the same executable. Comparison excludes warm-up and staggered departures."
+  ]
+}

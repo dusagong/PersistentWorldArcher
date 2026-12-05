@@ -82,7 +82,7 @@ namespace PersistentWorld.World
                 var obj = new GameObject("Chevron");
                 obj.transform.SetParent(transform, false);
                 obj.transform.localScale = Vector3.one * size;
-                var r = obj.AddComponent<SpriteRenderer>();
+                var r = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
                 r.sprite = sprite;
                 r.sortingOrder = Order;
                 r.color = new Color(1f, 1f, 1f, 0f);

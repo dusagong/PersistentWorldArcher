@@ -28,7 +28,7 @@ namespace PersistentWorld.World
             // 그림 1유닛 = 획 길이 전체. 가로는 실제 길이, 세로는 원하는 폭에 맞춘다
             obj.transform.localScale = new Vector3(d.magnitude, width / (CellH / Reach), 1f);
             var mark = obj.AddComponent<WolfSlashMark>();
-            mark.visual = obj.AddComponent<SpriteRenderer>();
+            mark.visual = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             mark.visual.sortingOrder = -60; // 바닥 위, 캐릭터 아래
             WolfRed.Apply(mark.visual);
             mark.burstAt = burstTime;

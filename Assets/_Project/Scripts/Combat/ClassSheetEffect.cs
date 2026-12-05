@@ -30,6 +30,13 @@ namespace PersistentWorld.Combat
         public Transform Owner => follow;
         public bool IsSpecial => Id == ClassArtEffect.ArcherSpecial || Id == ClassArtEffect.WarriorParry;
 
+        public PersistentWorld.Networking.AnimationFrame NetworkClip => new PersistentWorld.Networking.AnimationFrame { kind = 1, clip = (int)Id, start = startedAt, loop = loop };
+        public static Sprite NetworkFrame(ClassArtEffect id, float elapsed, bool repeat)
+        {
+            Sprite[] frames = Frames(id); if (frames == null) return null;
+            int index = Mathf.FloorToInt(elapsed / FrameDuration);
+            return frames[repeat ? index % frames.Length : Mathf.Min(index, frames.Length - 1)];
+        }
         private static Sheet Definition(ClassArtEffect id) => id switch
         {
             ClassArtEffect.ArcherSpecial => new Sheet(3, 3, 140),
@@ -75,7 +82,7 @@ namespace PersistentWorld.Combat
             effect.followOffset = owner != null ? position - (Vector2)owner.position : Vector2.zero;
             effect.startedAt = Time.time; effect.loop = repeat;
             effect.endsAt = Time.time + (lifetime > 0 ? lifetime : repeat ? float.PositiveInfinity : frames.Length * FrameDuration);
-            effect.visual = obj.AddComponent<SpriteRenderer>();
+            effect.visual = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             effect.visual.sprite = frames[0];
             effect.Update();
             return effect;
@@ -122,6 +129,12 @@ namespace PersistentWorld.Combat
                 }
                 if (liveAim && follow.GetComponent<ArcherController>() is ArcherController controller)
                     transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(controller.AimDirection.y, controller.AimDirection.x) * Mathf.Rad2Deg - Definition(Id).SourceAngle);
+            }
+            if (PersistentWorld.Networking.NetworkVisualRegistry.Active)
+            {
+                if (!loop && Time.time - startedAt >= Frames(Id).Length * FrameDuration) { Destroy(gameObject); return; }
+                visual.sortingOrder = (Definition(Id).Ground ? 999 : 1100) - Mathf.RoundToInt(transform.position.y * 100);
+                UpdateArcherBackdrop(); return;
             }
             Sprite[] frames = Frames(Id);
             FrameIndex = Mathf.FloorToInt((Time.time - startedAt) / FrameDuration);

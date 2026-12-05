@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 using PersistentWorld.World;
@@ -13,7 +14,7 @@ namespace PersistentWorld.Networking
         private readonly Dictionary<ulong, Vector2> initial = new Dictionary<ulong, Vector2>();
         private float soakDuration, soakStartedAt = -1, lastFrameAt, maxFrameGap, steadyFrameGap, nextSampleAt;
         private GameFrame lastFrame;
-        private int fieldFrames, frames;
+        private int fieldFrames, frames, animatedFrames;
         private int hitSequence, enemyHits, playerHits, ownHits, attacks;
         private float accountReadyAt = -1;
         private readonly List<ulong> rttSamples = new List<ulong>();
@@ -136,6 +137,7 @@ namespace PersistentWorld.Networking
                 lastFrameAt = now;
                 lastFrame = frame;
                 frames++;
+                if (frame.sprites.Any(s => s.animation != null)) animatedFrames++;
                 if (NetworkGameWorld.Instance.Local?.area == (int)GameArea.Field || NetworkGameWorld.Instance.Local?.area == (int)GameArea.Field2) fieldFrames++;
                 PlayerFrame local = NetworkGameWorld.Instance.Local;
                 if (local != null) attacks = Mathf.Max(attacks, local.attacks);
@@ -155,13 +157,14 @@ namespace PersistentWorld.Networking
                 if (rtt > 0) rttSamples.Add(rtt);
             }
             if (now - soakStartedAt < soakDuration) return;
+            if (animatedFrames == 0) { Fail("soak did not receive client animation descriptors"); return; }
             if (fieldFrames < soakDuration * 3) { Fail("soak client did not spend enough time in actual field combat"); return; }
             if (attacks < 10 || enemyHits == 0 || playerHits == 0)
             { Fail("soak did not observe actual attacks, monster damage and player damage"); return; }
             if (steadyFrameGap > 1) { Fail("soak observed a gameplay frame gap longer than one second after initial loading"); return; }
             rttSamples.Sort();
             string p95 = rttSamples.Count == 0 ? "unavailable" : rttSamples[Mathf.CeilToInt(rttSamples.Count * .95f) - 1].ToString();
-            Debug.Log($"PWA_SOAK_OK seconds={soakDuration} frames={frames} fieldFrames={fieldFrames} attacks={attacks} enemyHits={enemyHits} playerHits={playerHits} ownHits={ownHits} maxFrameGapMs={maxFrameGap * 1000:F0} steadyFrameGapMs={steadyFrameGap * 1000:F0} rttP95Ms={p95}");
+            Debug.Log($"PWA_SOAK_OK seconds={soakDuration} frames={frames} fieldFrames={fieldFrames} animatedFrames={animatedFrames} attacks={attacks} enemyHits={enemyHits} playerHits={playerHits} ownHits={ownHits} maxFrameGapMs={maxFrameGap * 1000:F0} steadyFrameGapMs={steadyFrameGap * 1000:F0} rttP95Ms={p95}");
             Application.Quit(0);
         }
         private static void Fail(string reason) { Debug.LogError("PWA_NETWORK_PROBE_FAILED " + reason); Application.Quit(1); }

@@ -44,10 +44,18 @@ namespace PersistentWorld.World
             Build(center, radius, debris, chunkCount, puffCount, Dirt, true, power, 1f, lingerSeconds);
 
         // 몸이 부서지는 연출: 흙 대신 palette 색 조각이 튀고 바닥 자국은 남기지 않는다. 몸집(radius)에 맞춰 조각 수·힘을 정한다.
-        public static void Shatter(Vector2 center, float radius, Color[] palette)
+        public static void Shatter(Vector2 center, float radius, Color[] palette, SpriteRenderer source = null)
         {
             int chunks = Mathf.Clamp(Mathf.RoundToInt(radius * 44f), 18, 90);
             int puffs = Mathf.Clamp(Mathf.RoundToInt(radius * 12f), 6, 22);
+            if (NetworkGameWorld.IsServerWorld && source != null && source.sprite != null && NetworkGameWorld.Instance.assets.TryGetId(source.sprite.texture, out int texture))
+            {
+                NetworkGameWorld.RecordEffect(new EffectFrame { kind = EffectFrame.Burst, position = center, radius = radius, chunks = chunks, puffs = puffs,
+                    paletteTexture = texture, paletteRect = source.sprite.rect, paletteTint = source.color,
+                    power = Mathf.Clamp(radius / 1.6f, .5f, 1.1f), scale = Mathf.Clamp(radius, .8f, 1.7f) });
+                return;
+            }
+            palette ??= new[] { source != null ? source.color : Color.gray };
             Build(center, radius, null, chunks, puffs, palette, false, Mathf.Clamp(radius / 1.6f, .5f, 1.1f), Mathf.Clamp(radius, .8f, 1.7f), 0f);
         }
 
@@ -55,6 +63,8 @@ namespace PersistentWorld.World
         public static void Replay(EffectFrame e, Sprite[] debris)
         {
             Color[] colors = e.colors != null && e.colors.Length > 0 ? e.colors : Dirt;
+            if (e.paletteTexture > 0 && NetworkGameWorld.Instance != null && NetworkGameWorld.Instance.assets.TryGet(e.paletteTexture, out Texture2D texture))
+                colors = DeathBurst.Palette(texture, e.paletteRect, e.paletteTint);
             Build(e.position, e.radius, debris, e.chunks, e.puffs, colors, e.crater, e.power, e.scale, e.linger);
         }
 
@@ -117,7 +127,7 @@ namespace PersistentWorld.World
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
             obj.transform.position = at;
-            var r = obj.AddComponent<SpriteRenderer>();
+            var r = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             r.sprite = sprite;
             r.sortingOrder = order;
             return r;

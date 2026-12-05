@@ -15,6 +15,9 @@ namespace PersistentWorld.Combat
         private Vector2 direction;
         private float startedAt;
         public Transform Owner => owner;
+        public PersistentWorld.Networking.AnimationFrame NetworkClip => new PersistentWorld.Networking.AnimationFrame { kind = 2, start = startedAt, loop = IsBuff };
+        public static Sprite NetworkFrame(float elapsed, bool repeat)
+        { if (!LoadArt()) return null; int index = Mathf.FloorToInt(elapsed / FrameDuration); return frames[repeat ? index % 4 : Mathf.Min(index, 3)]; }
         public bool IsBuff { get; private set; }
 
         public static BasicAttackEffect PlayBuff(Transform caster, Vector2 aim)
@@ -66,7 +69,7 @@ namespace PersistentWorld.Combat
             effect.health = caster.GetComponent<Health>();
             effect.direction = aim;
             effect.startedAt = Time.time;
-            effect.visual = obj.AddComponent<SpriteRenderer>();
+            effect.visual = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             effect.visual.sprite = frames[0];
             obj.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg - 45f);
             effect.Update();
@@ -82,7 +85,7 @@ namespace PersistentWorld.Combat
             GameObject obj = new GameObject("Arrow Visual");
             obj.transform.SetParent(projectile.transform, false);
             obj.transform.localRotation = Quaternion.Euler(0, 0, -45f);
-            SpriteRenderer renderer = obj.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = arrow;
             if (projectile.UpgradeLevel > 0) renderer.color = WeaponUpgradeVisuals.ColorFor(projectile.UpgradeLevel);
             renderer.sortingOrder = 1100;
@@ -110,7 +113,7 @@ namespace PersistentWorld.Combat
                 frame %= 4;
             }
             transform.position = owner.position + Vector3.up * .35f + (Vector3)direction * .3f;
-            visual.sprite = frames[frame];
+            if (!PersistentWorld.Networking.NetworkVisualRegistry.Active) visual.sprite = frames[frame];
             visual.sortingOrder = 1100 - Mathf.RoundToInt(transform.position.y * 100f);
         }
     }

@@ -73,7 +73,7 @@ namespace PersistentWorld.World
             float t = Loop ? Mathf.Repeat(Elapsed / Duration, 1) : Mathf.Clamp01(Elapsed / Duration);
             int count = Mathf.Abs(Last - First) + 1;
             int index = First + (Last >= First ? 1 : -1) * Mathf.Min(count - 1, Mathf.FloorToInt(t * count));
-            body.sprite = frames[Mathf.Clamp(index, 0, frames.Length - 1)];
+            body.sprite = frames[PersistentWorld.Networking.NetworkVisualRegistry.Active ? 0 : Mathf.Clamp(index, 0, frames.Length - 1)];
             body.flipX = Flip; body.enabled = Visibility;
             if (!Puppet) body.color = Time.time < flashedUntil ? new Color(1, .55f, .7f) : Color.white;
             body.sortingOrder = 10000 - Mathf.RoundToInt(transform.position.y * 100);
@@ -82,7 +82,7 @@ namespace PersistentWorld.World
         {
             if (Cache.TryGetValue(sheet, out Sprite[] cached)) return cached;
             Texture2D texture = Resources.Load<Texture2D>("Boss/Abyss/" + sheet);
-            if (texture == null || !texture.isReadable) return null;
+            if (!PersistentWorld.Player.ServerSpriteAlpha.Available(texture)) return null;
             int columns = sheet == "side03" || sheet == "Directions" ? 4 : 6;
             int rows = sheet == "back05" || sheet == "side03" ? 3 : sheet == "front08" || sheet == "Directions" ? 4 : 6;
             int w = texture.width / columns, h = texture.height / rows;

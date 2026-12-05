@@ -1736,7 +1736,7 @@ namespace PersistentWorld.World
             var ghost = new GameObject("Wolf Afterimage");
             ghost.transform.SetPositionAndRotation(transform.position, transform.rotation);
             ghost.transform.localScale = transform.lossyScale;
-            var sr = ghost.AddComponent<SpriteRenderer>();
+            var sr = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(ghost);
             sr.sprite = source.sprite; sr.flipX = source.flipX;
             sr.sortingLayerID = source.sortingLayerID; sr.sortingOrder = source.sortingOrder - 1;
             sr.color = new Color(tint.r, tint.g, tint.b, alpha);
@@ -1764,7 +1764,7 @@ namespace PersistentWorld.World
             var obj = new GameObject("Wolf Dust");
             obj.transform.position = at + Random.insideUnitCircle * .2f;
             obj.transform.localScale = Vector3.one * size * Random.Range(.6f, .9f);
-            var sr = obj.AddComponent<SpriteRenderer>();
+            var sr = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             sr.sprite = puff; sr.sortingOrder = -70; sr.color = new Color(.55f, .5f, .42f, .45f);
             obj.AddComponent<Fade>().Begin(.45f, 1.8f);
         }

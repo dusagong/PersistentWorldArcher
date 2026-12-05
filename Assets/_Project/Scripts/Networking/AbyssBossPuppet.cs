@@ -20,7 +20,7 @@ namespace PersistentWorld.Networking
             if (instance == null)
             {
                 var obj = new GameObject("Abyss Boss Puppet"); instance = obj.AddComponent<AbyssBossPuppet>();
-                instance.body = obj.AddComponent<SpriteRenderer>(); instance.art = obj.AddComponent<AbyssBossAnimator>(); instance.art.Puppet = true;
+                instance.body = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj); instance.art = obj.AddComponent<AbyssBossAnimator>(); instance.art.Puppet = true;
             }
             instance.id = frame.abyss.visual; instance.history.Add((frame.time, frame.abyss));
             if (instance.history.Count > 12) instance.history.RemoveAt(0);

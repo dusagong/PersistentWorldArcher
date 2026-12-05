@@ -180,7 +180,7 @@ namespace PersistentWorld.World
         {
             GameObject flashObject = new GameObject("Hit Flash");
             flashObject.transform.SetParent(transform, false);
-            flash = flashObject.AddComponent<SpriteRenderer>();
+            flash = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(flashObject);
             flash.sprite = body.sprite;
             flash.color = new Color(1f, 0f, 0f, .5f);
             // 그림 스프라이트도 흰 실루엣으로 번쩍이게 텍스처 알파만 쓰는 셰이더를 쓴다 (없으면 기본 셰이더)
@@ -218,7 +218,7 @@ namespace PersistentWorld.World
             GameObject part = new GameObject(partName);
             part.transform.SetParent(barRoot, false);
             part.transform.localScale = scale;
-            SpriteRenderer renderer = part.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(part);
             renderer.sprite = Square;
             renderer.color = color;
             return renderer;

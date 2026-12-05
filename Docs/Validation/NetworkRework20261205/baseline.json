@@ -1,0 +1,1011 @@
+{
+  "label": "network-baseline",
+  "image": "pwa-cooperative-test:optimized-cost-20261205",
+  "imageId": "sha256:49bd6adb13d195dd6505ffa22aacfde9af71245e719942187e82a21969019f76",
+  "idleSeconds": 30,
+  "combatSeconds": 180,
+  "clientsPassed": 4,
+  "samples": [
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:07.3598416Z",
+      "cpuUsec": 1648558,
+      "memoryBytes": 1459101696,
+      "anonBytes": 719241216,
+      "workingBytes": 803823616,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:09.4760445Z",
+      "cpuUsec": 1721787,
+      "memoryBytes": 1459503104,
+      "anonBytes": 719388672,
+      "workingBytes": 804225024,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:11.5754094Z",
+      "cpuUsec": 1807745,
+      "memoryBytes": 1459392512,
+      "anonBytes": 719556608,
+      "workingBytes": 804114432,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:13.6734525Z",
+      "cpuUsec": 1887990,
+      "memoryBytes": 1460137984,
+      "anonBytes": 719708160,
+      "workingBytes": 804859904,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:15.7835742Z",
+      "cpuUsec": 1968106,
+      "memoryBytes": 1459785728,
+      "anonBytes": 719822848,
+      "workingBytes": 804507648,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:17.8748996Z",
+      "cpuUsec": 2046282,
+      "memoryBytes": 1459683328,
+      "anonBytes": 719814656,
+      "workingBytes": 804405248,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:19.9754126Z",
+      "cpuUsec": 2125848,
+      "memoryBytes": 1460285440,
+      "anonBytes": 719818752,
+      "workingBytes": 805007360,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:22.0667901Z",
+      "cpuUsec": 2203133,
+      "memoryBytes": 1459777536,
+      "anonBytes": 719958016,
+      "workingBytes": 804499456,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:24.1764948Z",
+      "cpuUsec": 2274997,
+      "memoryBytes": 1459810304,
+      "anonBytes": 720109568,
+      "workingBytes": 804532224,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:26.2986179Z",
+      "cpuUsec": 2347518,
+      "memoryBytes": 1460412416,
+      "anonBytes": 720261120,
+      "workingBytes": 805134336,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:28.3783015Z",
+      "cpuUsec": 2417595,
+      "memoryBytes": 1460850688,
+      "anonBytes": 720420864,
+      "workingBytes": 805572608,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:30.4624438Z",
+      "cpuUsec": 2487995,
+      "memoryBytes": 1460375552,
+      "anonBytes": 720490496,
+      "workingBytes": 805097472,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:32.5420741Z",
+      "cpuUsec": 2556502,
+      "memoryBytes": 1460629504,
+      "anonBytes": 720490496,
+      "workingBytes": 805351424,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:34.6303780Z",
+      "cpuUsec": 2631398,
+      "memoryBytes": 1460363264,
+      "anonBytes": 720486400,
+      "workingBytes": 805085184,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "idle",
+      "time": "2026-12-05T04:22:36.7265078Z",
+      "cpuUsec": 2707544,
+      "memoryBytes": 1460924416,
+      "anonBytes": 720498688,
+      "workingBytes": 805646336,
+      "rxBytes": 4760,
+      "txBytes": 2484
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:22:54.8969842Z",
+      "cpuUsec": 8133762,
+      "memoryBytes": 1475604480,
+      "anonBytes": 734797824,
+      "workingBytes": 819691520,
+      "rxBytes": 278982,
+      "txBytes": 2385020
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:22:56.9897435Z",
+      "cpuUsec": 9205926,
+      "memoryBytes": 1476214784,
+      "anonBytes": 734617600,
+      "workingBytes": 820183040,
+      "rxBytes": 342988,
+      "txBytes": 3067863
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:22:59.0789584Z",
+      "cpuUsec": 10271944,
+      "memoryBytes": 1475862528,
+      "anonBytes": 734834688,
+      "workingBytes": 819830784,
+      "rxBytes": 404090,
+      "txBytes": 3674539
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:01.1942635Z",
+      "cpuUsec": 11392320,
+      "memoryBytes": 1475616768,
+      "anonBytes": 734793728,
+      "workingBytes": 819585024,
+      "rxBytes": 463033,
+      "txBytes": 4232643
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:03.3036146Z",
+      "cpuUsec": 12460000,
+      "memoryBytes": 1475858432,
+      "anonBytes": 734621696,
+      "workingBytes": 819826688,
+      "rxBytes": 525415,
+      "txBytes": 4795397
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:05.4111412Z",
+      "cpuUsec": 13538528,
+      "memoryBytes": 1476259840,
+      "anonBytes": 734801920,
+      "workingBytes": 820228096,
+      "rxBytes": 583936,
+      "txBytes": 5404911
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:07.5135703Z",
+      "cpuUsec": 14737203,
+      "memoryBytes": 1476001792,
+      "anonBytes": 734887936,
+      "workingBytes": 819970048,
+      "rxBytes": 644668,
+      "txBytes": 6185849
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:09.6231299Z",
+      "cpuUsec": 15933405,
+      "memoryBytes": 1476591616,
+      "anonBytes": 734892032,
+      "workingBytes": 820559872,
+      "rxBytes": 707050,
+      "txBytes": 6836139
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:11.7214622Z",
+      "cpuUsec": 17117226,
+      "memoryBytes": 1475743744,
+      "anonBytes": 734732288,
+      "workingBytes": 819712000,
+      "rxBytes": 765967,
+      "txBytes": 7509707
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:13.8303816Z",
+      "cpuUsec": 18315803,
+      "memoryBytes": 1475878912,
+      "anonBytes": 734859264,
+      "workingBytes": 819847168,
+      "rxBytes": 816455,
+      "txBytes": 8100573
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:15.9309581Z",
+      "cpuUsec": 19560274,
+      "memoryBytes": 1476194304,
+      "anonBytes": 735010816,
+      "workingBytes": 820162560,
+      "rxBytes": 872409,
+      "txBytes": 8783402
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:18.0256671Z",
+      "cpuUsec": 20894211,
+      "memoryBytes": 1476038656,
+      "anonBytes": 735019008,
+      "workingBytes": 820006912,
+      "rxBytes": 932521,
+      "txBytes": 9554784
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:20.1248714Z",
+      "cpuUsec": 22338792,
+      "memoryBytes": 1476059136,
+      "anonBytes": 735023104,
+      "workingBytes": 820027392,
+      "rxBytes": 988138,
+      "txBytes": 10189700
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:22.2211422Z",
+      "cpuUsec": 23768502,
+      "memoryBytes": 1476239360,
+      "anonBytes": 735121408,
+      "workingBytes": 820207616,
+      "rxBytes": 1042666,
+      "txBytes": 10810766
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:24.3297713Z",
+      "cpuUsec": 25228236,
+      "memoryBytes": 1475948544,
+      "anonBytes": 735088640,
+      "workingBytes": 819916800,
+      "rxBytes": 1099332,
+      "txBytes": 11463984
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:26.4255835Z",
+      "cpuUsec": 26699490,
+      "memoryBytes": 1476501504,
+      "anonBytes": 735084544,
+      "workingBytes": 820469760,
+      "rxBytes": 1155715,
+      "txBytes": 12074272
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:28.5181635Z",
+      "cpuUsec": 28165307,
+      "memoryBytes": 1476288512,
+      "anonBytes": 735199232,
+      "workingBytes": 820256768,
+      "rxBytes": 1212091,
+      "txBytes": 12796289
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:30.6295426Z",
+      "cpuUsec": 29734938,
+      "memoryBytes": 1476743168,
+      "anonBytes": 735277056,
+      "workingBytes": 820711424,
+      "rxBytes": 1267536,
+      "txBytes": 13529412
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:32.7342651Z",
+      "cpuUsec": 31284923,
+      "memoryBytes": 1476333568,
+      "anonBytes": 735113216,
+      "workingBytes": 820301824,
+      "rxBytes": 1323304,
+      "txBytes": 14172521
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:34.8372105Z",
+      "cpuUsec": 32819423,
+      "memoryBytes": 1476599808,
+      "anonBytes": 735526912,
+      "workingBytes": 820568064,
+      "rxBytes": 1376413,
+      "txBytes": 14812628
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:36.9254513Z",
+      "cpuUsec": 34397376,
+      "memoryBytes": 1476644864,
+      "anonBytes": 735580160,
+      "workingBytes": 820613120,
+      "rxBytes": 1432249,
+      "txBytes": 15542051
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:39.0244868Z",
+      "cpuUsec": 35934649,
+      "memoryBytes": 1476714496,
+      "anonBytes": 735633408,
+      "workingBytes": 820682752,
+      "rxBytes": 1486678,
+      "txBytes": 16199208
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:41.1164713Z",
+      "cpuUsec": 37446302,
+      "memoryBytes": 1476521984,
+      "anonBytes": 735539200,
+      "workingBytes": 820490240,
+      "rxBytes": 1543219,
+      "txBytes": 16892080
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:43.2096185Z",
+      "cpuUsec": 38944018,
+      "memoryBytes": 1477156864,
+      "anonBytes": 735531008,
+      "workingBytes": 821125120,
+      "rxBytes": 1599213,
+      "txBytes": 17613233
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:45.3012000Z",
+      "cpuUsec": 40447147,
+      "memoryBytes": 1476894720,
+      "anonBytes": 735670272,
+      "workingBytes": 820862976,
+      "rxBytes": 1654608,
+      "txBytes": 18315738
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:47.3850393Z",
+      "cpuUsec": 41838431,
+      "memoryBytes": 1476501504,
+      "anonBytes": 735670272,
+      "workingBytes": 820469760,
+      "rxBytes": 1708103,
+      "txBytes": 18949978
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:49.4855465Z",
+      "cpuUsec": 43242449,
+      "memoryBytes": 1476648960,
+      "anonBytes": 735444992,
+      "workingBytes": 820617216,
+      "rxBytes": 1760907,
+      "txBytes": 19602713
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:51.5871969Z",
+      "cpuUsec": 44564808,
+      "memoryBytes": 1477267456,
+      "anonBytes": 735518720,
+      "workingBytes": 821235712,
+      "rxBytes": 1814998,
+      "txBytes": 20333206
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:53.6781165Z",
+      "cpuUsec": 45899987,
+      "memoryBytes": 1476218880,
+      "anonBytes": 735240192,
+      "workingBytes": 820187136,
+      "rxBytes": 1867561,
+      "txBytes": 21032756
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:55.7681242Z",
+      "cpuUsec": 47218445,
+      "memoryBytes": 1476362240,
+      "anonBytes": 735612928,
+      "workingBytes": 820330496,
+      "rxBytes": 1922375,
+      "txBytes": 21745161
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:57.8735124Z",
+      "cpuUsec": 48662094,
+      "memoryBytes": 1476722688,
+      "anonBytes": 735318016,
+      "workingBytes": 820690944,
+      "rxBytes": 1975461,
+      "txBytes": 22465352
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:23:59.9682834Z",
+      "cpuUsec": 50156651,
+      "memoryBytes": 1476431872,
+      "anonBytes": 735559680,
+      "workingBytes": 820400128,
+      "rxBytes": 2027934,
+      "txBytes": 23083545
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:02.0555294Z",
+      "cpuUsec": 51699019,
+      "memoryBytes": 1477509120,
+      "anonBytes": 736010240,
+      "workingBytes": 821477376,
+      "rxBytes": 2078981,
+      "txBytes": 23661980
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:04.1561352Z",
+      "cpuUsec": 53240563,
+      "memoryBytes": 1477316608,
+      "anonBytes": 735825920,
+      "workingBytes": 821284864,
+      "rxBytes": 2131883,
+      "txBytes": 24332370
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:06.2365337Z",
+      "cpuUsec": 54745844,
+      "memoryBytes": 1476591616,
+      "anonBytes": 735625216,
+      "workingBytes": 820559872,
+      "rxBytes": 2183571,
+      "txBytes": 24957900
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:08.3366762Z",
+      "cpuUsec": 56155230,
+      "memoryBytes": 1476861952,
+      "anonBytes": 735895552,
+      "workingBytes": 820830208,
+      "rxBytes": 2235912,
+      "txBytes": 25653068
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:10.4234568Z",
+      "cpuUsec": 57592050,
+      "memoryBytes": 1476960256,
+      "anonBytes": 735719424,
+      "workingBytes": 820928512,
+      "rxBytes": 2287322,
+      "txBytes": 26337527
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:12.5239644Z",
+      "cpuUsec": 58888099,
+      "memoryBytes": 1476849664,
+      "anonBytes": 736104448,
+      "workingBytes": 820817920,
+      "rxBytes": 2338845,
+      "txBytes": 26961169
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:14.6082376Z",
+      "cpuUsec": 60202227,
+      "memoryBytes": 1476608000,
+      "anonBytes": 735928320,
+      "workingBytes": 820576256,
+      "rxBytes": 2390955,
+      "txBytes": 27585203
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:16.7171836Z",
+      "cpuUsec": 61507592,
+      "memoryBytes": 1477160960,
+      "anonBytes": 735973376,
+      "workingBytes": 821129216,
+      "rxBytes": 2443593,
+      "txBytes": 28201422
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:18.8116913Z",
+      "cpuUsec": 62656893,
+      "memoryBytes": 1476751360,
+      "anonBytes": 736018432,
+      "workingBytes": 820719616,
+      "rxBytes": 2491314,
+      "txBytes": 28726185
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:20.9065389Z",
+      "cpuUsec": 63772379,
+      "memoryBytes": 1476870144,
+      "anonBytes": 736022528,
+      "workingBytes": 820838400,
+      "rxBytes": 2544855,
+      "txBytes": 29293039
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:23.0204324Z",
+      "cpuUsec": 64845558,
+      "memoryBytes": 1477201920,
+      "anonBytes": 736178176,
+      "workingBytes": 821170176,
+      "rxBytes": 2596371,
+      "txBytes": 29851050
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:25.1164789Z",
+      "cpuUsec": 65921235,
+      "memoryBytes": 1476476928,
+      "anonBytes": 735404032,
+      "workingBytes": 820445184,
+      "rxBytes": 2652137,
+      "txBytes": 30454183
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:27.2196945Z",
+      "cpuUsec": 67003910,
+      "memoryBytes": 1477689344,
+      "anonBytes": 735981568,
+      "workingBytes": 821657600,
+      "rxBytes": 2704207,
+      "txBytes": 31037458
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:29.3074884Z",
+      "cpuUsec": 68131111,
+      "memoryBytes": 1477005312,
+      "anonBytes": 735723520,
+      "workingBytes": 820973568,
+      "rxBytes": 2756666,
+      "txBytes": 31631804
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:31.3993021Z",
+      "cpuUsec": 69250075,
+      "memoryBytes": 1477279744,
+      "anonBytes": 736317440,
+      "workingBytes": 821248000,
+      "rxBytes": 2810150,
+      "txBytes": 32325768
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:33.4996235Z",
+      "cpuUsec": 70472095,
+      "memoryBytes": 1478201344,
+      "anonBytes": 736096256,
+      "workingBytes": 822169600,
+      "rxBytes": 2860702,
+      "txBytes": 32950429
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:35.5957453Z",
+      "cpuUsec": 71681203,
+      "memoryBytes": 1477271552,
+      "anonBytes": 735911936,
+      "workingBytes": 821239808,
+      "rxBytes": 2916303,
+      "txBytes": 33660151
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:37.7066368Z",
+      "cpuUsec": 72868744,
+      "memoryBytes": 1476837376,
+      "anonBytes": 735895552,
+      "workingBytes": 820805632,
+      "rxBytes": 2966980,
+      "txBytes": 34216509
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:39.7900382Z",
+      "cpuUsec": 74084499,
+      "memoryBytes": 1477328896,
+      "anonBytes": 736096256,
+      "workingBytes": 821297152,
+      "rxBytes": 3019809,
+      "txBytes": 34847575
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:41.8868772Z",
+      "cpuUsec": 75377987,
+      "memoryBytes": 1477464064,
+      "anonBytes": 736333824,
+      "workingBytes": 821432320,
+      "rxBytes": 3070738,
+      "txBytes": 35480017
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:43.9717427Z",
+      "cpuUsec": 76545662,
+      "memoryBytes": 1477320704,
+      "anonBytes": 735592448,
+      "workingBytes": 821288960,
+      "rxBytes": 3124972,
+      "txBytes": 36081139
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:46.0547639Z",
+      "cpuUsec": 77816345,
+      "memoryBytes": 1477312512,
+      "anonBytes": 736313344,
+      "workingBytes": 821280768,
+      "rxBytes": 3179107,
+      "txBytes": 36702117
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:48.1517894Z",
+      "cpuUsec": 79046165,
+      "memoryBytes": 1477312512,
+      "anonBytes": 735719424,
+      "workingBytes": 821280768,
+      "rxBytes": 3228636,
+      "txBytes": 37309387
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:50.2382231Z",
+      "cpuUsec": 80277115,
+      "memoryBytes": 1477545984,
+      "anonBytes": 735875072,
+      "workingBytes": 821514240,
+      "rxBytes": 3279643,
+      "txBytes": 37887492
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:52.3434958Z",
+      "cpuUsec": 81477421,
+      "memoryBytes": 1477791744,
+      "anonBytes": 736366592,
+      "workingBytes": 821760000,
+      "rxBytes": 3329825,
+      "txBytes": 38453565
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:54.4536017Z",
+      "cpuUsec": 82725540,
+      "memoryBytes": 1478283264,
+      "anonBytes": 736366592,
+      "workingBytes": 822251520,
+      "rxBytes": 3387175,
+      "txBytes": 39120590
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:56.5470480Z",
+      "cpuUsec": 83923295,
+      "memoryBytes": 1477758976,
+      "anonBytes": 736366592,
+      "workingBytes": 821727232,
+      "rxBytes": 3439990,
+      "txBytes": 39873902
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:24:58.6421725Z",
+      "cpuUsec": 85104872,
+      "memoryBytes": 1479954432,
+      "anonBytes": 738975744,
+      "workingBytes": 823922688,
+      "rxBytes": 3494283,
+      "txBytes": 40523999
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:00.7391482Z",
+      "cpuUsec": 86207753,
+      "memoryBytes": 1481064448,
+      "anonBytes": 739532800,
+      "workingBytes": 825032704,
+      "rxBytes": 3547848,
+      "txBytes": 41101787
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:02.8329915Z",
+      "cpuUsec": 87448053,
+      "memoryBytes": 1480380416,
+      "anonBytes": 739491840,
+      "workingBytes": 824348672,
+      "rxBytes": 3600359,
+      "txBytes": 41734846
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:04.9372379Z",
+      "cpuUsec": 88649186,
+      "memoryBytes": 1480830976,
+      "anonBytes": 739094528,
+      "workingBytes": 824799232,
+      "rxBytes": 3650739,
+      "txBytes": 42279382
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:07.0346008Z",
+      "cpuUsec": 89863977,
+      "memoryBytes": 1480617984,
+      "anonBytes": 739536896,
+      "workingBytes": 824586240,
+      "rxBytes": 3699363,
+      "txBytes": 42807916
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:09.1220804Z",
+      "cpuUsec": 91090396,
+      "memoryBytes": 1480093696,
+      "anonBytes": 739205120,
+      "workingBytes": 824061952,
+      "rxBytes": 3754184,
+      "txBytes": 43437824
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:11.2123314Z",
+      "cpuUsec": 92331532,
+      "memoryBytes": 1479995392,
+      "anonBytes": 739401728,
+      "workingBytes": 823963648,
+      "rxBytes": 3808055,
+      "txBytes": 44058179
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:13.3189133Z",
+      "cpuUsec": 93600173,
+      "memoryBytes": 1480626176,
+      "anonBytes": 739303424,
+      "workingBytes": 824594432,
+      "rxBytes": 3860382,
+      "txBytes": 44747669
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:15.4269085Z",
+      "cpuUsec": 94883153,
+      "memoryBytes": 1480159232,
+      "anonBytes": 738963456,
+      "workingBytes": 824127488,
+      "rxBytes": 3912596,
+      "txBytes": 45316772
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:17.5171984Z",
+      "cpuUsec": 96355977,
+      "memoryBytes": 1480826880,
+      "anonBytes": 739221504,
+      "workingBytes": 824795136,
+      "rxBytes": 3964560,
+      "txBytes": 46058506
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:19.6295259Z",
+      "cpuUsec": 97909347,
+      "memoryBytes": 1480978432,
+      "anonBytes": 739225600,
+      "workingBytes": 824946688,
+      "rxBytes": 4018080,
+      "txBytes": 46712486
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:21.7172439Z",
+      "cpuUsec": 99374622,
+      "memoryBytes": 1480515584,
+      "anonBytes": 739430400,
+      "workingBytes": 824483840,
+      "rxBytes": 4069596,
+      "txBytes": 47300428
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:23.7984168Z",
+      "cpuUsec": 100811674,
+      "memoryBytes": 1479745536,
+      "anonBytes": 739381248,
+      "workingBytes": 823713792,
+      "rxBytes": 4121626,
+      "txBytes": 47966041
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:25.9038520Z",
+      "cpuUsec": 102343626,
+      "memoryBytes": 1481003008,
+      "anonBytes": 739454976,
+      "workingBytes": 824971264,
+      "rxBytes": 4174686,
+      "txBytes": 48628682
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:27.9924676Z",
+      "cpuUsec": 103790418,
+      "memoryBytes": 1480593408,
+      "anonBytes": 739495936,
+      "workingBytes": 824561664,
+      "rxBytes": 4227310,
+      "txBytes": 49306742
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:30.0947532Z",
+      "cpuUsec": 105283476,
+      "memoryBytes": 1480572928,
+      "anonBytes": 739536896,
+      "workingBytes": 824541184,
+      "rxBytes": 4280217,
+      "txBytes": 49987293
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:32.1834958Z",
+      "cpuUsec": 106684243,
+      "memoryBytes": 1479892992,
+      "anonBytes": 738959360,
+      "workingBytes": 823861248,
+      "rxBytes": 4333725,
+      "txBytes": 50656898
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:34.2760417Z",
+      "cpuUsec": 108096665,
+      "memoryBytes": 1480347648,
+      "anonBytes": 739139584,
+      "workingBytes": 824315904,
+      "rxBytes": 4386349,
+      "txBytes": 51397332
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:36.3776852Z",
+      "cpuUsec": 109491015,
+      "memoryBytes": 1480921088,
+      "anonBytes": 739315712,
+      "workingBytes": 824889344,
+      "rxBytes": 4438287,
+      "txBytes": 52020033
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:38.4724036Z",
+      "cpuUsec": 110789405,
+      "memoryBytes": 1480814592,
+      "anonBytes": 739282944,
+      "workingBytes": 824782848,
+      "rxBytes": 4492455,
+      "txBytes": 52636516
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:40.5811425Z",
+      "cpuUsec": 112106196,
+      "memoryBytes": 1480212480,
+      "anonBytes": 739225600,
+      "workingBytes": 824180736,
+      "rxBytes": 4544073,
+      "txBytes": 53297882
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:42.6758178Z",
+      "cpuUsec": 113270401,
+      "memoryBytes": 1480593408,
+      "anonBytes": 739274752,
+      "workingBytes": 824561664,
+      "rxBytes": 4581934,
+      "txBytes": 53715249
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:44.7727366Z",
+      "cpuUsec": 114354329,
+      "memoryBytes": 1480060928,
+      "anonBytes": 739131392,
+      "workingBytes": 824029184,
+      "rxBytes": 4615241,
+      "txBytes": 54081331
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:46.8792803Z",
+      "cpuUsec": 115331364,
+      "memoryBytes": 1480650752,
+      "anonBytes": 739237888,
+      "workingBytes": 824619008,
+      "rxBytes": 4641090,
+      "txBytes": 54319336
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:48.9629418Z",
+      "cpuUsec": 116321056,
+      "memoryBytes": 1480859648,
+      "anonBytes": 738988032,
+      "workingBytes": 824827904,
+      "rxBytes": 4661218,
+      "txBytes": 54513904
+    },
+    {
+      "phase": "combat",
+      "time": "2026-12-05T04:25:51.0748403Z",
+      "cpuUsec": 117276208,
+      "memoryBytes": 1479794688,
+      "anonBytes": 738799616,
+      "workingBytes": 823762944,
+      "rxBytes": 4674126,
+      "txBytes": 54629369
+    }
+  ],
+  "logs": "Library/Validation/Cost-network-baseline-20261205-132200"
+}

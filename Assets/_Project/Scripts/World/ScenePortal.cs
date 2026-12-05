@@ -11,6 +11,10 @@ namespace PersistentWorld.World
 
         public string Prompt => prompt;
         public string Destination => destinationScene;
+        private void Awake()
+        {
+            foreach (SpriteRenderer renderer in GetComponentsInChildren<SpriteRenderer>(true)) PersistentWorld.Networking.NetworkVisualRegistry.Track(renderer);
+        }
 
         public void Configure(string destination, string newPrompt)
         {

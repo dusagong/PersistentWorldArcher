@@ -76,8 +76,7 @@ namespace PersistentWorld.Player
             {
                 Texture2D texture = assets.textures[i];
                 if (texture == null || !texture.isReadable) continue;
-                // DeathBurst samples original monster/boss colors; those remain readable.
-                // Only explicitly baked character textures are released in this first pass.
+                // Pixel-based presentation (including death palettes) runs on clients.
                 if (!packed.ContainsKey(texture)) continue;
                 released += (long)texture.width * texture.height * 4;
                 texture.Apply(false, true);

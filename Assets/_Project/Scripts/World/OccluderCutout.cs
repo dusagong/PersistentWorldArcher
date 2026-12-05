@@ -228,7 +228,7 @@ namespace PersistentWorld.World
             {
                 var obj = new GameObject("Occluded Silhouette");
                 DontDestroyOnLoad(obj);
-                copy = obj.AddComponent<SpriteRenderer>();
+                copy = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
                 copy.sharedMaterial = silhouette;
                 copy.sortingOrder = SilhouetteOrder;
                 silhouettes[body.Renderer] = copy;

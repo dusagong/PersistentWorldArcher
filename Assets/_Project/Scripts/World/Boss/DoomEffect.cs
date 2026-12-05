@@ -180,7 +180,7 @@ namespace PersistentWorld.World
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
             obj.transform.position = at;
-            var view = obj.AddComponent<SpriteRenderer>();
+            var view = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             view.sprite = sprite;
             view.sortingOrder = order;
             return view;

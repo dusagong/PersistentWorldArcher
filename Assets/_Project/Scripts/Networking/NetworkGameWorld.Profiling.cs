@@ -6,7 +6,9 @@ namespace PersistentWorld.Networking
     public sealed partial class NetworkGameWorld
     {
         private double profileTick, profileJson, profileZip;
-        private long profileBytes;
+        private long profileBytes, profileWire, profilePrivate;
+        private void ProfileWire(int bytes, bool personal)
+        { if (!Profiling) return; profileWire += bytes; if (personal) profilePrivate += bytes; }
         private int profileTicks, profileFrames;
         private float nextProfile;
         private bool? profiling;
@@ -25,9 +27,9 @@ namespace PersistentWorld.Networking
             profileTicks++;
             if (Time.unscaledTime < nextProfile) return;
             nextProfile = Time.unscaledTime + 10;
-            UnityEngine.Debug.Log($"PWA_SERVER_PROFILE ticks={profileTicks} frames={profileFrames} tickMs={profileTick:F2} jsonMs={profileJson:F2} gzipMs={profileZip:F2} bytes={profileBytes} managedBytes={System.GC.GetTotalMemory(false)}");
+            UnityEngine.Debug.Log($"PWA_SERVER_PROFILE ticks={profileTicks} frames={profileFrames} tickMs={profileTick:F2} binaryMs={profileJson:F2} gzipMs={profileZip:F2} bytes={profileBytes} wireBytes={profileWire} privateBytes={profilePrivate} managedBytes={System.GC.GetTotalMemory(false)}");
             profileTick = profileJson = profileZip = 0;
-            profileTicks = profileFrames = 0; profileBytes = 0;
+            profileTicks = profileFrames = 0; profileBytes = profileWire = profilePrivate = 0;
         }
     }
 }

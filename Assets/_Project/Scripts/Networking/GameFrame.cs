@@ -22,6 +22,8 @@ namespace PersistentWorld.Networking
     }
     [Serializable] public sealed class SpriteFrame
     {
+        public SpriteFrame Copy() => (SpriteFrame)MemberwiseClone();
+        public AnimationFrame animation;
         public int id, texture, layer, order, follow; public Rect rect; public Vector2 pivot; public float ppu, angle;
         public Vector3 followOffset;
         public int drawMode;
@@ -30,12 +32,28 @@ namespace PersistentWorld.Networking
         public Vector2 size;
         public Vector3 position, scale; public Color color; public bool flipX, flipY;
     }
+    [Serializable] public sealed class AnimationFrame
+    {
+        public int kind, clip, phase;
+        public double start;
+        public float duration, height, progress;
+        public bool loop, moving, facesRight;
+        public Vector2 facing;
+    }
     [Serializable] public sealed class LineFrame
     {
         public int id, layer, order; public Vector3[] points; public float width; public Color color; public bool loop;
     }
     [Serializable] public sealed class GameFrame
     {
+        internal GameFrame SharedOnly()
+        {
+            var shared = (GameFrame)MemberwiseClone();
+            shared.quest = null; shared.inviter = ulong.MaxValue; shared.inviterName = shared.message = shared.inventory = shared.prompt = null;
+            shared.inviteRemaining = 0; shared.potionSlots = null; shared.potionCooldowns = null;
+            shared.smithRequest = shared.tutorial = 0; shared.practice = null; shared.bossResult = null;
+            return shared;
+        }
         public QuestFrame quest;
         public PlayerFrame[] players; public SpriteFrame[] sprites; public LineFrame[] lines;
         public ulong inviter = ulong.MaxValue; public string inviterName, message; public float inviteRemaining;
@@ -114,6 +132,9 @@ namespace PersistentWorld.Networking
     // 보이기만 하는 연출(흙먼지·돌조각·즉사기)은 서버가 그리지 않고 이 신호만 보낸다. 각 클라이언트가 직접 그린다.
     [Serializable] public sealed class EffectFrame
     {
+        public int paletteTexture;
+        public Rect paletteRect;
+        public Color paletteTint;
         public const int Burst = 1, DoomBegin = 2, DoomDetonate = 3, DoomCancel = 4, ChargeWarn = 5, WolfFx = 6;
         public int sequence, kind, chunks, puffs, debris;
         public Vector2 position, direction, size;

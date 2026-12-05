@@ -58,7 +58,7 @@ namespace PersistentWorld.Player
             part.transform.SetParent(marker.transform, false);
             part.transform.localPosition = position;
             part.transform.localScale = Vector3.one * (height / sprite.bounds.size.y);
-            SpriteRenderer renderer = part.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(part);
             renderer.sprite = sprite;
             renderer.sortingLayerID = source.sortingLayerID;
             renderer.sortingOrder = source.sortingOrder;

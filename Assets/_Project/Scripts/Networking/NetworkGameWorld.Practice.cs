@@ -45,7 +45,7 @@ namespace PersistentWorld.Networking
             {
                 var root = new GameObject("Practice Ally " + i);
                 root.transform.position = actor.transform.position + new Vector3((i - 1) * 2.2f, 1.1f, 0);
-                root.AddComponent<SpriteRenderer>();
+                PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(root);
                 var companion = root.AddComponent<TrainingCompanion>();
                 companion.Configure(id, (TrainingPurpose)i, frames != null ? frames[0] : null);
                 targets[i] = companion;
@@ -53,7 +53,7 @@ namespace PersistentWorld.Networking
             companions[id] = targets;
             TrainingDummy template = maps[(int)GameArea.Tutorial].GetComponentInChildren<TrainingDummy>(true);
             var dummy = new GameObject("Personal Practice Target"); dummy.transform.position = actor.transform.position + Vector3.up * 3;
-            SpriteRenderer renderer = dummy.AddComponent<SpriteRenderer>(); renderer.sprite = template.GetComponent<SpriteRenderer>().sprite;
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(dummy); renderer.sprite = template.GetComponent<SpriteRenderer>().sprite;
             dummy.transform.localScale = template.transform.localScale; renderer.sortingOrder = 1000 - Mathf.RoundToInt(dummy.transform.position.y * 100);
             dummy.AddComponent<CircleCollider2D>().radius = .35f / dummy.transform.localScale.x;
             Health health = dummy.AddComponent<Health>(); health.Configure(Faction.Enemy, 500, false);

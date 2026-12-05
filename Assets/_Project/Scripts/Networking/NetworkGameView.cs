@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using PersistentWorld.Combat;
+using PersistentWorld.World;
 
 namespace PersistentWorld.Networking
 {
@@ -73,7 +75,8 @@ namespace PersistentWorld.Networking
                     sprites[key] = sprite;
                 }
                 bool frozen = reactions.TryGetValue(data.id, out var hit) && Time.unscaledTime - hit.at < PersistentWorld.World.HitReaction.FreezeTime;
-                if (!frozen) visual.sprite = sprite;
+                // Keep the locally animated pose across snapshots, including a newly arriving hit freeze.
+                if (!frozen && (data.animation == null || visual.sprite == null)) visual.sprite = sprite;
                 visual.color = data.color; visual.flipX = data.flipX; visual.flipY = data.flipY;
                 visual.drawMode = (SpriteDrawMode)data.drawMode; visual.size = data.size;
                 visual.sortingLayerID = data.layer;
@@ -152,6 +155,13 @@ namespace PersistentWorld.Networking
                 body.SetPositionAndRotation(position, Quaternion.Euler(0, 0, angle));
                 pair.Value.color = flashes.TryGetValue(pair.Key, out float until) && Time.unscaledTime < until
                     ? Color.Lerp(color, Color.red, .5f) : color;
+                if (target.animation != null && !characterPoses.ContainsKey(pair.Key))
+                {
+                    bool flip = target.flipX;
+                    Sprite animated = NetworkSpriteAnimation.Sample(target.animation, renderTime, ref flip);
+                    if (animated != null && !(reactions.TryGetValue(pair.Key, out var frozenHit) && Time.unscaledTime - frozenHit.at < HitReaction.FreezeTime)) pair.Value.sprite = animated;
+                    pair.Value.flipX = flip;
+                }
                 if (characterPoses.TryGetValue(pair.Key, out NetworkCharacterPose pose))
                 {
                     Sprite directional = pose.Sprite(Time.unscaledTime);
@@ -166,7 +176,15 @@ namespace PersistentWorld.Networking
             {
                 SpriteFrame target = targets[pair.Key];
                 if (target.follow != 0 && actors.TryGetValue(target.follow, out SpriteRenderer owner))
+                {
                     pair.Value.transform.position = owner.transform.position + target.followOffset;
+                    if (target.animation != null && target.animation.kind == 1 &&
+                        (target.animation.clip == (int)ClassArtEffect.ArcherSpecial || target.animation.clip == (int)ClassArtEffect.WarriorWhirlwind))
+                    {
+                        pair.Value.transform.position = owner.bounds.center;
+                        if (target.animation.clip == (int)ClassArtEffect.ArcherSpecial) pair.Value.sortingOrder = owner.sortingOrder - 1;
+                    }
+                }
             }
         }
         private Vector2 CharacterAim(PlayerFrame player, GameFrame frame, out int comboEffect)

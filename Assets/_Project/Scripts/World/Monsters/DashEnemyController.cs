@@ -212,7 +212,7 @@ namespace PersistentWorld.World
         {
             GameObject lineObject = new GameObject("Dash Warning");
             lineObject.transform.SetParent(transform, false);
-            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            LineRenderer line = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(lineObject);
             line.useWorldSpace = true;
             line.positionCount = 2;
             line.startWidth = line.endWidth = warningLineWidth;

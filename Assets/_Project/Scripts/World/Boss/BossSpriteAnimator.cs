@@ -48,6 +48,18 @@ namespace PersistentWorld.World
         private Vector3 lastPosition;
         private bool lookingRight;
 
+        private BossClip networkCode;
+        private readonly Dictionary<BossClip, Clip> networkClips = new();
+        public PersistentWorld.Networking.AnimationFrame NetworkClip => new PersistentWorld.Networking.AnimationFrame { kind = 8, clip = (int)networkCode, start = playingClip ? clipStartedAt : 0, duration = clipDuration, height = bodyHeight };
+        public Sprite NetworkFrame(BossClip code, float elapsed, float duration)
+        {
+            if (!Ready) Load(); if (!Ready) return null;
+            if (code == BossClip.Move) { var loop = frames["Move"]; return loop[Mathf.FloorToInt(elapsed / MoveFrameDuration) % loop.Length]; }
+            if (!networkClips.TryGetValue(code, out Clip clip)) networkClips[code] = clip = Define(code);
+            float progress = elapsed / Mathf.Max(.01f, duration);
+            int index = clip.Loop ? Mathf.FloorToInt(progress * clip.Frames.Length) % clip.Frames.Length : Mathf.Min(Mathf.FloorToInt(Mathf.Clamp01(progress) * clip.Frames.Length), clip.Frames.Length - 1);
+            return frames[clip.Sheet][clip.Frames[index]];
+        }
         public bool Ready { get; private set; }
         // 패턴 뒤 원래 자세로 돌아오는 동작(돌진 마무리·대포 복귀·지진 복귀)을 재생 중이면 true
         public bool IsReturning => Ready && playingClip && current.ReturnsToMove;
@@ -100,6 +112,7 @@ namespace PersistentWorld.World
         public void Play(BossClip clip, float duration, Vector2 facing = default)
         {
             if (!Ready) return;
+            networkCode = clip;
             current = Define(clip);
             playingClip = clip != BossClip.Move;
             clipStartedAt = Time.time;
@@ -113,6 +126,12 @@ namespace PersistentWorld.World
         private void Update()
         {
             if (!Ready) return;
+            if (PersistentWorld.Networking.NetworkVisualRegistry.Active)
+            {
+                if (!playingClip) { Vector3 delta = transform.position - lastPosition; if (Mathf.Abs(delta.x) > .0005f) Face(delta); }
+                else if (!current.Loop && current.ReturnsToMove && Time.time - clipStartedAt >= clipDuration) PlayMove();
+                lastPosition = transform.position; return;
+            }
             if (!playingClip)
             {
                 Vector3 delta = transform.position - lastPosition;

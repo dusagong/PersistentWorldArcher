@@ -94,7 +94,7 @@ namespace PersistentWorld.World
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
             obj.transform.position = at;
-            var r = obj.AddComponent<SpriteRenderer>();
+            var r = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             r.sprite = Soft;
             r.sortingOrder = order;
             return r;

@@ -15,14 +15,16 @@ $children = [Collections.Generic.List[Diagnostics.Process]]::new()
 $samples = [Collections.Generic.List[object]]::new()
 $prior = $env:PWA_JOIN_CODE
 function Sample([string]$phase) {
-    $raw = docker exec $container sh -c 'cat /sys/fs/cgroup/cpu.stat; echo MEMORY; cat /sys/fs/cgroup/memory.current; echo STATS; cat /sys/fs/cgroup/memory.stat'
+    $raw = docker exec $container sh -c 'cat /sys/fs/cgroup/cpu.stat; echo MEMORY; cat /sys/fs/cgroup/memory.current; echo STATS; cat /sys/fs/cgroup/memory.stat; echo NETWORK; cat /proc/net/dev'
     if ($LASTEXITCODE -ne 0) { throw 'Cannot sample server cgroup.' }
     $text = $raw -join "`n"
     $cpu = [regex]::Match($text, '(?m)^usage_usec (\d+)').Groups[1].Value
     $memory = [regex]::Match($text, 'MEMORY\s+(\d+)').Groups[1].Value
     $anon = [regex]::Match($text, '(?m)^anon (\d+)').Groups[1].Value
     $inactive = [regex]::Match($text, '(?m)^inactive_file (\d+)').Groups[1].Value
-    $samples.Add([pscustomobject]@{phase=$phase; time=[DateTime]::UtcNow.ToString('o'); cpuUsec=[long]$cpu; memoryBytes=[long]$memory; anonBytes=[long]$anon; workingBytes=([long]$memory-[long]$inactive)})
+    $network = [regex]::Match($text, '(?m)^\s*eth0:\s*(\d+)\s+(?:\d+\s+){7}(\d+)')
+    if (-not $network.Success) { throw 'Cannot sample container network counters.' }
+    $samples.Add([pscustomobject]@{phase=$phase; time=[DateTime]::UtcNow.ToString('o'); cpuUsec=[long]$cpu; memoryBytes=[long]$memory; anonBytes=[long]$anon; workingBytes=([long]$memory-[long]$inactive);rxBytes=[long]$network.Groups[1].Value;txBytes=[long]$network.Groups[2].Value})
 }
 try {
     $imageId = docker image inspect --format '{{.Id}}' $Image

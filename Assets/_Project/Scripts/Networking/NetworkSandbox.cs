@@ -50,9 +50,9 @@ namespace PersistentWorld.Networking
             !HasArgument("-pwa-probe");
         public string PlayerName(ulong id) => names.TryGetValue(id, out string value) ? value : "Player " + id;
         // The town assets change the shared render registry's texture indices.
-        public const int Protocol = 12; // 12: 던전 3층 맵과 AbyssFrame이 없는 이전 클라이언트의 입장을 차단
+        public const int Protocol = 13; // Binary world deltas and separate private state; rebuild clients together.
         private const int CooperativePacketQueueSize = 1024;
-        [Serializable] private sealed class Ticket { public int protocol, selected; public string code, name, characterKey, mode; }
+        [Serializable] private sealed class Ticket { public int protocol, selected; public string code, name, characterKey, mode, schema; }
 
         public static string Argument(string name, string fallback = null)
         {
@@ -192,7 +192,7 @@ namespace PersistentWorld.Networking
                 transport.SetConnectionData(address.ToString(), (ushort)uri.Port);
                 pendingCharacterKey = key;
                 pendingCharacterPreference = CharacterPreference(uri);
-                manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Ticket { protocol = Protocol, code = code, name = displayName, characterKey = key, mode = loginMode, selected = selectedClass }));
+                manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Ticket { protocol = Protocol, schema = FrameBinarySchema.Signature, code = code, name = displayName, characterKey = key, mode = loginMode, selected = selectedClass }));
                 status = "접속 중…";
                 if (!manager.StartClient()) throw new InvalidOperationException("접속을 시작할 수 없습니다.");
             }
@@ -215,7 +215,7 @@ namespace PersistentWorld.Networking
             Ticket ticket;
             try { ticket = JsonUtility.FromJson<Ticket>(Encoding.UTF8.GetString(request.Payload)); }
             catch (ArgumentException) { return; }
-            if (ticket == null || ticket.protocol != Protocol || ticket.code != serverPassword) return;
+            if (ticket == null || ticket.protocol != Protocol || ticket.schema != FrameBinarySchema.Signature || ticket.code != serverPassword) return;
             if (admitted.Count >= limit) { response.Reason = "서버 정원이 찼습니다."; return; }
             if (NetworkGameWorld.Instance is NetworkGameWorld world && !world.ReserveCharacter(request.ClientNetworkId, ticket.characterKey, out string reason, ticket.mode ?? "resume", ticket.selected))
             { response.Reason = reason; return; }

@@ -54,7 +54,7 @@ namespace PersistentWorld.Player
         private void OnDisable() { controller.BackstepStarted -= PlayDash; playingDash = false; }
         private void PlayDash()
         {
-            if (dashFrames == null) return;
+            if (PersistentWorld.Networking.NetworkVisualRegistry.Active || dashFrames == null) return;
             dashStartedAt = Time.time; playingDash = true;
             visual.flipX = controller.AimDirection.x < 0;
             visual.sprite = dashFrames[0];
@@ -63,6 +63,7 @@ namespace PersistentWorld.Player
         {
             if (controller.Loadout == null) return;
             if (loadedClass != controller.Loadout.Class && !RefreshClass()) return;
+            if (PersistentWorld.Networking.NetworkVisualRegistry.Active) return;
             if (DrawDirectional()) return;
             if (playingDash)
             {

@@ -56,14 +56,14 @@ namespace PersistentWorld.World
             GameObject shadowObject = new GameObject("Shadow");
             shadowObject.transform.SetParent(obj.transform, false);
             shadowObject.transform.localScale = new Vector3(.42f, .16f, 1f);
-            item.shadow = shadowObject.AddComponent<SpriteRenderer>();
+            item.shadow = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(shadowObject);
             item.shadow.sprite = Circle;
             item.shadow.color = new Color(0f, 0f, 0f, .35f);
 
             GameObject iconObject = new GameObject("Icon");
             iconObject.transform.SetParent(obj.transform, false);
             item.iconRoot = iconObject.transform;
-            item.icon = iconObject.AddComponent<SpriteRenderer>();
+            item.icon = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(iconObject);
             Sprite sprite = definition != null ? Resources.Load<Sprite>(definition.IconPath) : null;
             if (sprite != null)
             {

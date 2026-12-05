@@ -51,15 +51,26 @@ namespace PersistentWorld.Editor
             CaveBossIntegrationValidation.Run();
             ServerSpriteAlphaBuild.Bake();
             List<Signature> before = Capture();
+            var geometry = new List<(Texture2D texture, RectInt rect, bool foot, RectInt bounds)>();
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (texture == null || !texture.isReadable) continue;
+                var reader = ServerSpriteAlpha.Read(texture);
+                foreach (var cell in ServerSpriteAlphaBuild.Cells(path, texture)) geometry.Add((texture, cell.rect, cell.foot, reader.Bounds(cell.rect, cell.foot)));
+            }
             Clear(typeof(ArcherSpriteAnimator), "Runs"); Clear(typeof(ArcherSpriteAnimator), "Dashes");
             Clear(typeof(FourDirectionCharacterArt), "Atlases"); Clear(typeof(FourDirectionCharacterArt), "Heights");
             Clear(typeof(PlayerDeathVisual), "Sprites");
             ServerSpriteAlpha.Prepare(AssetDatabase.LoadAssetAtPath<NetworkGameAssets>(NetworkGameBuild.Folder + "/NetworkGameAssets.asset"));
+            foreach (var cell in geometry)
+                if (!ServerSpriteAlpha.Read(cell.texture).Bounds(cell.rect, cell.foot).Equals(cell.bounds)) throw new InvalidOperationException("Server image boundary differs: " + cell.texture.name);
             List<Signature> after = Capture();
             if (before.Count != after.Count) throw new InvalidOperationException("Sprite frame count differs.");
             for (int i = 0; i < before.Count; i++)
                 if (!before[i].Equals(after[i])) throw new InvalidOperationException("Server sprite geometry differs at " + i);
-            Debug.Log("PWA_SERVER_ALPHA_VALIDATION_OK frames=" + before.Count);
+            Debug.Log("PWA_SERVER_ALPHA_VALIDATION_OK frames=" + before.Count + " bounds=" + geometry.Count);
         }
     }
 }

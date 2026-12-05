@@ -13,7 +13,7 @@ namespace PersistentWorld.Combat
             if (material == null) material = new Material(Shader.Find("Sprites/Default"));
             GameObject obj = new GameObject("Skill Range");
             SkillIndicator indicator = obj.AddComponent<SkillIndicator>();
-            indicator.line = obj.AddComponent<LineRenderer>();
+            indicator.line = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(obj);
             indicator.line.sharedMaterial = material;
             indicator.line.startColor = indicator.line.endColor = color;
             indicator.line.startWidth = indicator.line.endWidth = .045f;

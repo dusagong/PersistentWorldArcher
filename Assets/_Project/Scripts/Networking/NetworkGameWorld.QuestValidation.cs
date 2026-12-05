@@ -28,12 +28,21 @@ namespace PersistentWorld.Networking
             }
             void Npc()
             { Teleport(id, GameArea.Town, BlacksmithPosition - Origin(GameArea.Town) + Vector2.left); Interact(id); }
+            yield return new WaitForSeconds(.4f);
+            if (!Check(maps[(int)GameArea.Town].gameObject.activeInHierarchy && maps.Where((map, index) => index != (int)GameArea.Town).All(map => !map.gameObject.activeSelf), "empty areas suspend while occupied town stays awake")) yield break;
+            if (!Check(NetworkVisualRegistry.Sprites().Contains(actor.GetComponent<SpriteRenderer>()), "spawned player registered without scene scan")) yield break;
+            var bowProbe = BasicAttackEffect.PlayCast(actor.transform, Vector2.right);
+            Rect firstBow = bowProbe.GetComponent<SpriteRenderer>().sprite.rect;
+            yield return new WaitForSeconds(.14f);
+            var bowClip = NetworkSpriteAnimation.Capture(bowProbe.GetComponent<SpriteRenderer>());
+            bool flipProbe = false;
+            if (!Check(bowClip != null && bowClip.kind == 2 && bowProbe.GetComponent<SpriteRenderer>().sprite.rect == firstBow && NetworkSpriteAnimation.Sample(bowClip, bowClip.start + .14, ref flipProbe).rect != firstBow, "server keeps stable art while client samples bow animation")) yield break;
             foreach (var type in new[] { typeof(SlimeJumpEnemyController), typeof(DashEnemyController), typeof(RangedEnemyController), typeof(CaveArmorEnemyController), typeof(EnemyController) })
             {
                 var subject = new GameObject("Home validation " + type.Name);
                 Vector2 spawn = Origin(GameArea.Field) + new Vector2(40, 30);
                 subject.transform.position = spawn;
-                subject.AddComponent<SpriteRenderer>();
+                PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(subject);
                 var rigid = subject.AddComponent<Rigidbody2D>(); rigid.gravityScale = 0; rigid.bodyType = RigidbodyType2D.Kinematic;
                 var hp = subject.AddComponent<Health>(); hp.Configure(Faction.Enemy, 100);
                 hp.TryDamage(13, Faction.Player);
@@ -151,7 +160,7 @@ namespace PersistentWorld.Networking
                 if (!Check(victoryPortals.TryGetValue(room, out var victory) && victory != null && Vector2.Distance(victory.transform.position, Origin(room)) < 2, "central victory portal " + room)) yield break;
                 yield return new WaitForSeconds(1.3f);
                 var visuals = victory.GetComponentsInChildren<SpriteRenderer>();
-                var snapshot = Capture(room, FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None), FindObjectsByType<LineRenderer>(FindObjectsSortMode.None));
+                var snapshot = Capture(room, NetworkVisualRegistry.Sprites(), NetworkVisualRegistry.Lines());
                 if (!Check(visuals.Any(r => snapshot.sprites.Any(s => s.id == r.GetInstanceID())), "victory portal sent in visual snapshots " + room)) yield break;
                 Vector2 fountain = FountainArrival();
                 Teleport(id, room, (Vector2)victory.transform.position - Origin(room)); UsePortal(id, victory);
@@ -196,7 +205,9 @@ namespace PersistentWorld.Networking
             actor.Health.Invulnerable = true;
             yield return new WaitForSeconds(.2f);
             if (!Check(Parties.Members[id].Area == GameArea.CaveFloor3 && CaveBossRoom.Active && CaveBossRoom.PartySize == 1, "party enters third floor boss")) yield break;
-            var thirdSnapshot = Capture(GameArea.CaveFloor3, FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None), FindObjectsByType<LineRenderer>(FindObjectsSortMode.None));
+            yield return new WaitForSeconds(BossIntro.Duration + 1);
+            if (!Check(CaveBossRoom.boss.gameObject.activeInHierarchy && CaveBossRoom.boss.Active && CaveBossRoom.boss.CurrentPattern >= 0, "third floor brain runs after waking suspended area")) yield break;
+            var thirdSnapshot = Capture(GameArea.CaveFloor3, NetworkVisualRegistry.Sprites(), NetworkVisualRegistry.Lines());
             if (!Check(thirdSnapshot.abyss != null && thirdSnapshot.abyss.visible && thirdSnapshot.bossMax > 0 && !string.IsNullOrEmpty(thirdSnapshot.bossTitle), "third floor boss visuals and HP snapshot")) yield break;
             var retreat = maps[(int)GameArea.CaveFloor3].GetComponentsInChildren<ScenePortal>(true).First(p => p.Destination == "CavePrevious");
             Teleport(id, GameArea.CaveFloor3, (Vector2)retreat.transform.position - Origin(GameArea.CaveFloor3)); UsePortal(id, retreat);

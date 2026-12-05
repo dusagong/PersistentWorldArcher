@@ -166,7 +166,7 @@ namespace PersistentWorld.World
             obj.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 0f, angle));
             float scale = length / sheet.Reach;
             obj.transform.localScale = new Vector3(scale, scale * Mathf.Max(.5f, thick), 1f);
-            var sr = obj.AddComponent<SpriteRenderer>();
+            var sr = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             sr.sortingOrder = Order;
             WolfRed.Apply(sr);
             if (tint.HasValue) sr.color = tint.Value;
@@ -180,7 +180,7 @@ namespace PersistentWorld.World
                 var g = new GameObject("Wolf Lightning Glow");
                 g.transform.position = at;
                 g.transform.localScale = Vector3.one * glowSize;
-                halo = g.AddComponent<SpriteRenderer>();
+                halo = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(g);
                 halo.sprite = glow;
                 halo.sharedMaterial = additive;
                 halo.color = CurrentGlow;

@@ -25,7 +25,7 @@ namespace PersistentWorld.World
             obj.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 0f, angle));
             obj.transform.localScale = Vector3.one * scale;
             var mark = obj.AddComponent<WolfClawMark>();
-            mark.visual = obj.AddComponent<SpriteRenderer>();
+            mark.visual = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             mark.visual.sortingOrder = -60; // 바닥 위, 캐릭터 아래
             WolfRed.Apply(mark.visual);
             mark.startedAt = Time.time;

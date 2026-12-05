@@ -102,7 +102,7 @@ namespace PersistentWorld.World
             telegraph.startTime = Time.time;
             telegraph.isCircle = isCircle;
             telegraph.rectSize = rectSize;
-            telegraph.area = obj.AddComponent<SpriteRenderer>();
+            telegraph.area = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             telegraph.area.sprite = sprite;
             if (!isCircle)
             {
@@ -113,7 +113,7 @@ namespace PersistentWorld.World
 
             GameObject progressObject = new GameObject("Progress");
             progressObject.transform.SetParent(obj.transform, false);
-            telegraph.progress = progressObject.AddComponent<SpriteRenderer>();
+            telegraph.progress = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(progressObject);
             telegraph.progress.sprite = isCircle ? sprite : SquareSprite;
             telegraph.progress.sortingOrder = SortingOrder + 1;
             telegraph.Update();

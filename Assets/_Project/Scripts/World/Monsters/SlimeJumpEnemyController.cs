@@ -251,7 +251,7 @@ namespace PersistentWorld.World
         private static SpriteRenderer CreateCircle(string name, int sortingOrder)
         {
             GameObject obj = new GameObject(name);
-            SpriteRenderer renderer = obj.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = CircleSprite;
             renderer.sortingOrder = sortingOrder;
             renderer.enabled = false;

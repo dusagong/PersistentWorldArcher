@@ -62,7 +62,7 @@ namespace PersistentWorld.World
             zone.area = zone.Fan("Area", fromDeg, toDeg, inner, reach, SortingOrder);
             zone.fill = zone.Fan("Fill", fromDeg, toDeg, inner, reach, SortingOrder + 1);
             // 경계선: 바깥 끝 → 안쪽 → 바깥 끝 (조각 모양이 또렷하게)
-            zone.edge = obj.AddComponent<LineRenderer>();
+            zone.edge = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(obj);
             zone.edge.sharedMaterial = Material;
             zone.edge.useWorldSpace = false;
             zone.edge.widthMultiplier = .09f;
@@ -167,7 +167,7 @@ namespace PersistentWorld.World
                 var obj = new GameObject("Strike Mark");
                 obj.transform.SetParent(transform, false);
                 obj.transform.position = Targets[i];
-                marks[i] = obj.AddComponent<SpriteRenderer>();
+                marks[i] = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
                 marks[i].sprite = Reticle;
                 marks[i].sortingOrder = SortingOrder + 3;
             }

@@ -26,7 +26,7 @@ namespace PersistentWorld.Networking
                 var obj = new GameObject("Wolf Puppet");
                 obj.transform.localScale = Vector3.one * Mathf.Max(.1f, frame.wolf.scale);
                 instance = obj.AddComponent<WolfPuppet>();
-                instance.visual = obj.AddComponent<SpriteRenderer>();
+                instance.visual = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
                 instance.art = obj.AddComponent<WolfSpriteAnimator>();
                 instance.art.Puppet = true;
                 if (wolfMap != null) ArenaRedShift.Attach(wolfMap);
@@ -72,7 +72,7 @@ namespace PersistentWorld.Networking
             var ghost = new GameObject("Wolf Afterimage");
             ghost.transform.SetPositionAndRotation(instance.transform.position, instance.transform.rotation);
             ghost.transform.localScale = instance.transform.lossyScale;
-            var sr = ghost.AddComponent<SpriteRenderer>();
+            var sr = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(ghost);
             sr.sprite = instance.art.CurrentSprite; sr.flipX = instance.art.FlipX;
             sr.sortingLayerID = instance.visual.sortingLayerID; sr.sortingOrder = instance.visual.sortingOrder - 1;
             sr.color = new Color(tint.r, tint.g, tint.b, alpha);

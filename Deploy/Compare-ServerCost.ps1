@@ -22,6 +22,12 @@ function Summarize([string]$path) {
         $result[$phase]=[ordered]@{seconds=$seconds;cpuVcpu=$cpu;workingMiB=$working/1MB;anonMiB=$anon/1MB;
             # Resource-only scenario: constant phase for a full month. Excludes network, storage and plan minimum.
             monthlyCpuRamUsd=$cpu*20+$working/1GB*10}
+        if ($null -ne $a[0].PSObject.Properties['txBytes']) {
+            $tx=($a[-1].txBytes-$a[0].txBytes)/$seconds
+            $result[$phase].egressKiBPerSecond=$tx/1KB
+            $result[$phase].monthlyEgressUsd=$tx*(30*24*60*60)/1e9*.05
+            $result[$phase].monthlyResourceScenarioUsd=$result[$phase].monthlyCpuRamUsd+$result[$phase].monthlyEgressUsd
+        }
     }
     return $result
 }
@@ -31,6 +37,10 @@ foreach($phase in @('idle','combat')) {
     $change[$phase]=[ordered]@{cpuReductionPercent=(1-$after[$phase].cpuVcpu/$before[$phase].cpuVcpu)*100;
         workingMemoryReductionPercent=(1-$after[$phase].workingMiB/$before[$phase].workingMiB)*100;
         resourceScenarioReductionPercent=(1-$after[$phase].monthlyCpuRamUsd/$before[$phase].monthlyCpuRamUsd)*100}
+    if ($before[$phase].egressKiBPerSecond -gt 0) {
+        $change[$phase].egressReductionPercent=(1-$after[$phase].egressKiBPerSecond/$before[$phase].egressKiBPerSecond)*100
+        $change[$phase].includingEgressScenarioReductionPercent=(1-$after[$phase].monthlyResourceScenarioUsd/$before[$phase].monthlyResourceScenarioUsd)*100
+    }
 }
 $report=[ordered]@{baseline=$before;optimized=$after;change=$change;
     caveats=@('Local Docker cgroup samples, not production invoices.','Linux file cache excluded from working memory.','Sampling docker exec adds a small equal overhead.','Combat uses the same clients and scenario, with randomized combat, not an identical replay.','Monthly amounts are 24/7 CPU/RAM scenarios, not a billing forecast.')}

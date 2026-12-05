@@ -13,6 +13,7 @@ namespace PersistentWorld.Core
         private void Awake()
         {
             SpriteRenderer renderer = GetComponent<SpriteRenderer>();
+            PersistentWorld.Networking.NetworkVisualRegistry.Track(renderer);
             renderer.sprite = GetSquareSprite();
             renderer.color = color;
             transform.localScale = new Vector3(size.x, size.y, 1f);
@@ -24,6 +25,7 @@ namespace PersistentWorld.Core
             size = newSize;
 
             SpriteRenderer renderer = GetComponent<SpriteRenderer>();
+            PersistentWorld.Networking.NetworkVisualRegistry.Track(renderer);
             if (renderer != null)
             {
                 renderer.sprite = GetSquareSprite();

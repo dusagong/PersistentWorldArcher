@@ -20,7 +20,7 @@ namespace PersistentWorld.World
             obj.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 0f, Random.Range(-25f, 25f)));
             obj.transform.localScale = Vector3.one * size;
             var spark = obj.AddComponent<HitSpark>();
-            spark.view = obj.AddComponent<SpriteRenderer>();
+            spark.view = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             spark.view.sprite = sheet[0];
             spark.view.sortingLayerID = sortingLayerId;
             spark.view.sortingOrder = sortingOrder;

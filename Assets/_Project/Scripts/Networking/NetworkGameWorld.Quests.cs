@@ -111,7 +111,7 @@ namespace PersistentWorld.Networking
             int station = 0; while (questStations.ContainsValue(station)) station++;
             questStations[id] = station;
             root.transform.SetParent(maps[(int)GameArea.Town], true); root.transform.position = ClearQuestPoint(QuestDummyTarget + Vector2.right * ((station - 1.5f) * 1.5f));
-            var sprite = root.AddComponent<SpriteRenderer>(); sprite.sprite = template.GetComponent<SpriteRenderer>().sprite; sprite.sortingOrder = 1000 - Mathf.RoundToInt(root.transform.position.y * 100);
+            var sprite = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(root); sprite.sprite = template.GetComponent<SpriteRenderer>().sprite; sprite.sortingOrder = 1000 - Mathf.RoundToInt(root.transform.position.y * 100);
             float width = sprite.sprite != null ? sprite.sprite.bounds.size.x : 1;
             root.transform.localScale = Vector3.one * (1.1f / Mathf.Max(.01f, width));
             root.AddComponent<CircleCollider2D>().radius = .4f / root.transform.localScale.x;

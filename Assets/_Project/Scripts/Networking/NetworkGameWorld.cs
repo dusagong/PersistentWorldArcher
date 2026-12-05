@@ -137,6 +137,7 @@ namespace PersistentWorld.Networking
 #if UNITY_SERVER && !UNITY_EDITOR
             server = true;
 #endif
+            NetworkVisualRegistry.Begin(server);
             if (server && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 ServerSpriteAlpha.Prepare(assets);
             gameCamera.enabled = !server;
@@ -155,6 +156,12 @@ namespace PersistentWorld.Networking
                     else if (entity.GetComponent<BossController>() != null) { boss = entity; CurrentBoss = entity.GetComponent<BossController>(); }
                 }
             }
+            if (server)
+            {
+                foreach (SpriteRenderer sprite in FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None))
+                    if (!scenery.Contains(sprite)) NetworkVisualRegistry.Track(sprite);
+                foreach (LineRenderer line in FindObjectsByType<LineRenderer>(FindObjectsSortMode.None)) NetworkVisualRegistry.Track(line);
+            }
             manager.OnServerStarted += ServerStarted;
             manager.OnClientConnectedCallback += ClientConnected;
             if (!server)
@@ -171,6 +178,7 @@ namespace PersistentWorld.Networking
         }
         private void ServerStarted()
         {
+            manager.CustomMessagingManager.RegisterNamedMessageHandler("GameResync", RequestResync);
             StartQuests();
             CurrentBoss.GetComponent<Health>().Died += AwardBoss;
             if (CurrentWolf != null) CurrentWolf.GetComponent<Health>().Died += AwardWolf;
@@ -184,7 +192,10 @@ namespace PersistentWorld.Networking
         private void ClientConnected(ulong id)
         {
             if (!manager.IsServer && id == manager.LocalClientId)
+            {
                 manager.CustomMessagingManager.RegisterNamedMessageHandler("GameFrame", Receive);
+                manager.CustomMessagingManager.RegisterNamedMessageHandler("GamePrivate", ReceivePersonal);
+            }
         }
         private void Start()
         {
@@ -195,7 +206,9 @@ namespace PersistentWorld.Networking
         public void Spawn(NetworkSandboxPlayer pawn)
         {
             if (!manager.IsServer) return;
+            WakeArea(GameArea.Town);
             ArcherController actor = Instantiate(actorPrefab).GetComponent<ArcherController>();
+            foreach (SpriteRenderer renderer in actor.GetComponentsInChildren<SpriteRenderer>(true)) NetworkVisualRegistry.Track(renderer);
             NetworkActorContext context = actor.GetComponent<NetworkActorContext>();
             context.ClientId = pawn.OwnerClientId; context.Area = GameArea.Town;
             actor.AcceptLocalInput = false; actor.name = "Player " + pawn.OwnerClientId;
@@ -213,6 +226,7 @@ namespace PersistentWorld.Networking
         }
         public void Remove(ulong id)
         {
+            recipientAreas.Remove(id); personalState.Remove(id); personalSent.Remove(id); resyncRequests.Remove(id);
             ClearQuestClient(id);
             ClearPractice(id);
             Parties.Remove(id);
@@ -425,6 +439,7 @@ namespace PersistentWorld.Networking
                 if (CaveFloor == null || !CaveFloor.Active || CaveSecondFloor == null || !CaveSecondFloor.Ready ||
                     mapSpawns == null || mapSpawns.Length <= (int)destination)
                 { Message(id, "동굴 2층이 아직 준비되지 않았습니다."); return; }
+                WakeArea(destination);
                 spawn = mapSpawns[(int)destination];
                 if (!CaveSecondFloor.Active)
                     CaveSecondFloor.StartRun((ulong)Parties.RoomParty(GameArea.CaveFloor1), CaveFloor.PartySize);
@@ -434,6 +449,7 @@ namespace PersistentWorld.Networking
                 if (CaveFloor == null || !CaveFloor.Active || CaveSecondFloor == null || !CaveSecondFloor.Active ||
                     CaveBossRoom == null || !CaveBossRoom.Ready || mapSpawns == null || mapSpawns.Length <= (int)destination)
                 { Message(id, "동굴 3층이 아직 준비되지 않았습니다."); return; }
+                WakeArea(destination);
                 spawn = mapSpawns[(int)destination];
                 if (!CaveBossRoom.Active)
                 {
@@ -484,6 +500,7 @@ namespace PersistentWorld.Networking
         public void Teleport(ulong id, GameArea area, Vector2 local)
         {
             if (!Actors.TryGetValue(id, out ArcherController actor)) return;
+            WakeArea(area);
             QuestClose(id);
             if (area != GameArea.Tutorial) ClearPractice(id);
             actor.Skills.Cancel(); actor.SetMenuOpen(false); actor.SetExternalMovement(Vector2.zero, Vector2.right);
@@ -500,7 +517,7 @@ namespace PersistentWorld.Networking
         {
             if (!manager.IsListening)
             {
-                Frame = null;
+                Frame = null; personal = null; decoder.Reset();
                 viewedArea = -1;
                 view?.Clear();
                 WolfPuppet.Remove();
@@ -511,9 +528,10 @@ namespace PersistentWorld.Networking
                 return;
             }
             if (!manager.IsServer) return;
-            // Keep accepting connections while empty; no simulation/network interval changes for active play.
-            int serverRate = Actors.Count == 0 ? 10 : 60;
+            // Active Update matches the existing 50Hz physics. Clients still render at 60fps.
+            int serverRate = Actors.Count == 0 ? 10 : 50;
             if (Application.targetFrameRate != serverRate) Application.targetFrameRate = serverRate;
+            UpdateAreaActivity();
             QuestTick();
             if (Time.unscaledTime >= nextSave)
             {
@@ -543,51 +561,34 @@ namespace PersistentWorld.Networking
             if (previousWolfParty != 0 && wolfParty == 0) ResetWolf();
             previousWolfParty = wolfParty;
             if (Time.unscaledTime < nextFrame) return;
-            nextFrame = Time.unscaledTime + .1f;
+            nextFrame += .1f;
+            if (Time.unscaledTime - nextFrame > .1f) nextFrame = Time.unscaledTime + .1f;
             recentHits.RemoveAll(hit => Time.unscaledTimeAsDouble - hit.time > 1);
             // 늑대 이펙트는 아주 잦아서 짧게만 들고 있는다 (화면 정보는 0.1초마다 빠짐없이 가므로 충분하다)
             recentEffects.RemoveAll(effect => Time.unscaledTimeAsDouble - effect.time > (effect.kind == EffectFrame.WolfFx ? .5 : 1));
             if (Actors.Count == 0) return;
             long tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
-            var renderers = FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
-            var lineRenderers = FindObjectsByType<LineRenderer>(FindObjectsSortMode.None);
+            var renderers = NetworkVisualRegistry.Sprites();
+            var lineRenderers = NetworkVisualRegistry.Lines();
             var frames = new GameFrame[maps.Length];
+            var packets = new byte[maps.Length][];
             foreach (ulong recipient in Actors.Keys)
             {
                 if (!manager.ConnectedClients.ContainsKey(recipient)) continue;
-                int area = (int)Parties.Members[recipient].Area;
-                GameFrame frame = frames[area] ??= Capture((GameArea)area, renderers, lineRenderers);
-                frame.message = messageTimes.TryGetValue(recipient, out float until) && until > Time.unscaledTime ? messages[recipient] : "";
-                frame.inviteRemaining = 0;
-                frame.inviter = ulong.MaxValue;
-                frame.inviterName = null;
-                Character character = characters[recipient];
-                frame.inventory = character.Encode(Actors[recipient].Loadout.Class);
-                frame.potionSlots = character.PotionSlots;
-                frame.potionCooldowns = new[] { character.PotionRemaining(0), character.PotionRemaining(1) };
-                frame.prompt = NearbyPrompt(Actors[recipient]);
-                frame.tutorial = tutorialProgress.TryGetValue(recipient, out int progress) ? progress : 0;
-                frame.practice = PracticeTargets(recipient);
-                frame.quest = CaptureQuest(recipient);
-                frame.bossDefeatRemaining = DefeatRemaining((GameArea)area);
-                frame.bossResult = bossResult != null && area == (int)bossResultArea && bossResult.rows.Any(r => r.id == recipient) ? bossResult : null;
-                smithRequests.TryGetValue(recipient, out frame.smithRequest);
-                if (Parties.Invitations.TryGetValue(recipient, out PartyInvitation invitation))
+                GameArea area = Parties.Members[recipient].Area;
+                if (packets[(int)area] == null)
                 {
-                    frame.inviter = invitation.From;
-                    frame.inviterName = Parties.Members[invitation.From].Name;
-                    frame.inviteRemaining = (float)(invitation.Expires - Time.unscaledTime);
+                    GameFrame frame = frames[(int)area] = Capture(area, renderers, lineRenderers);
+                    if (!encoders.TryGetValue(area, out var encoder)) encoders[area] = encoder = new WorldFrameEncoder(area);
+                    long encodeStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                    packets[(int)area] = encoder.Encode(frame, NeedsFull(area));
+                    ProfileFrame(encodeStart, encoder.CompressionStarted, packets[(int)area].Length);
                 }
-                long encodeStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                string json = JsonUtility.ToJson(frame);
-                long zipStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                byte[] data = Compress(json);
-                ProfileFrame(encodeStart, zipStart, data.Length);
-                if (data.Length > 100000) { Debug.LogWarning("Game frame exceeded bandwidth limit."); continue; }
-                using FastBufferWriter writer = new FastBufferWriter(data.Length + 4, Allocator.Temp);
-                writer.WriteValueSafe(data.Length); writer.WriteBytesSafe(data);
-                manager.CustomMessagingManager.SendNamedMessage("GameFrame", recipient, writer, NetworkDelivery.ReliableFragmentedSequenced);
+                SendPersonal(recipient, area);
+                SendPacket("GameFrame", recipient, packets[(int)area]);
+                recipientAreas[recipient] = area;
             }
+            fullFrames.Clear();
             ProfileTick(tickStart);
         }
         private void ResetBoss()
@@ -629,6 +630,7 @@ namespace PersistentWorld.Networking
             List<SpriteFrame> visuals = new List<SpriteFrame>();
             foreach (SpriteRenderer renderer in renderers)
             {
+                if (renderer != null && renderer.TryGetComponent<ActorShadow>(out var poseShadow)) poseShadow.CapturePose();
                 bool abyssAnchor = area == GameArea.CaveFloor3 && renderer.GetComponent<AbyssBossController>() != null && CaveBossRoom != null && CaveBossRoom.Active;
                 if ((!renderer.enabled && !abyssAnchor) || renderer.sprite == null || renderer.name == "Hit Flash" || scenery.Contains(renderer) || AreaAt(renderer.transform.position) != area || renderer.GetComponent<NetworkSandboxPlayer>() != null) continue;
                 Sprite sprite = renderer.sprite;
@@ -642,12 +644,15 @@ namespace PersistentWorld.Networking
                 else if (sprite.name == "Boss Telegraph Frame") texture = -5;
                 else if (sprite.name == DroppedItem.CircleSpriteName) texture = -7;
                 Transform follow = renderer.GetComponent<ActorShadow>()?.Target;
+                if (renderer.GetComponent<ClassSheetEffect>() is ClassSheetEffect sheet) follow = sheet.Owner;
+                if (renderer.GetComponent<BasicAttackEffect>() is BasicAttackEffect bow) follow = bow.Owner;
+                if (renderer.GetComponent<PowerShotEffect>() is PowerShotEffect power && !power.IsFlight) follow = power.Caster;
                 SwordSwingEffect swing = renderer.GetComponent<SwordSwingEffect>();
                 if (swing != null) follow = swing.Owner;
                 if (follow == null && renderer.transform.parent != null && renderer.GetComponentInParent<Health>() != null)
                     follow = renderer.GetComponentInParent<Health>().transform;
                 SpriteRenderer parent = follow != null ? follow.GetComponent<SpriteRenderer>() : null;
-                visuals.Add(new SpriteFrame { id = renderer.GetInstanceID(), texture = texture, rect = sprite.rect, layer = renderer.sortingLayerID,
+                visuals.Add(new SpriteFrame { animation = NetworkSpriteAnimation.Capture(renderer), id = renderer.GetInstanceID(), texture = texture, rect = sprite.rect, layer = renderer.sortingLayerID,
                     drawMode = (int)renderer.drawMode, size = renderer.size,
                     swordSwing = swing != null, aim = swing != null ? swing.Aim : Vector2.zero,
                     follow = parent != null && parent != renderer ? parent.GetInstanceID() : 0,
@@ -696,7 +701,7 @@ namespace PersistentWorld.Networking
                 effects = recentEffects.Where(effect => AreaAt(effect.position) == area).ToArray(),
                 players = players, sprites = visuals.ToArray(), lines = lines.ToArray(),
                 bossParty = caveBoss ? Parties.RoomParty(GameArea.CaveFloor3) : wolfRoom ? Parties.RoomParty(GameArea.WolfArena) : Parties.BossParty, validationStage = ValidationStage,
-                bossHp = bossHp, bossMax = bossMax,
+                bossHp = bossHp, bossMax = bossMax, bossDefeatRemaining = DefeatRemaining(area),
                 bossPhaseTwo = !caveBoss && (wolfRoom ? CurrentWolf != null && CurrentWolf.IsPhaseTwo : CurrentBoss != null && CurrentBoss.IsPhaseTwo),
                 bossTitle = caveBoss ? "심연의 감시자" : "보스" };
             if (area == GameArea.BossArena)
@@ -755,7 +760,9 @@ namespace PersistentWorld.Networking
             try
             {
                 GameFrame previous = Frame;
-                Frame = JsonUtility.FromJson<GameFrame>(Decompress(data));
+                Frame = decoder.Decode(data);
+                ApplyPersonal(Frame);
+                if (Frame.players == null || Frame.lines == null || Frame.sprites == null) throw new InvalidDataException("Missing frame arrays.");
                 foreach (PlayerFrame player in Frame.players)
                 {
                     PlayerFrame old = previous?.players?.FirstOrDefault(p => p.id == player.id && p.area == player.area && p.hp > 0);
@@ -821,7 +828,7 @@ namespace PersistentWorld.Networking
                     else PlayEffect(effect);
                 }
             }
-            catch (Exception error) { Debug.LogWarning("Game frame rejected: " + error.Message); }
+            catch (Exception error) { Resync(); Debug.LogWarning("Game frame rejected: " + error.Message); }
         }
         // 클라이언트가 다른 구역으로 옮겨 가면, 이 PC가 신호를 받아 직접 그린 보스 경고를 모두 지운다.
         // "지워/터져" 신호는 그 구역에 있는 사람에게만 가므로, 죽어서 마을로 가면 못 받고 옛 경고가 보스방에 남기 때문이다.
@@ -893,6 +900,7 @@ namespace PersistentWorld.Networking
         }
         private void OnDestroy()
         {
+            NetworkVisualRegistry.Begin(false);
             StopQuests();
             if (CaveBossRoom != null) CaveBossRoom.Defeated -= AwardCaveBoss;
             if (Instance == this) Instance = null;

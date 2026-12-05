@@ -30,7 +30,7 @@ namespace PersistentWorld.Networking
             {
                 if (world.manager.IsServer && !started && world.Actors.Count == 4)
                 { started = true; pauseAi = true; deadline = Time.realtimeSinceStartup + 90; StartCoroutine(ServerSteps()); }
-                if (pauseAi) foreach (ServerWorldEntity entity in FindObjectsByType<ServerWorldEntity>(FindObjectsSortMode.None)) entity.SetSimulation(false);
+                if (pauseAi) foreach (ServerWorldEntity entity in WorldEntities()) entity.SetSimulation(false);
                 if (started && Time.realtimeSinceStartup > deadline) Fail("server validation timeout");
             }
             if (!NetworkSandbox.HasArgument("-pwa-party-probe")) return;
@@ -143,6 +143,7 @@ namespace PersistentWorld.Networking
             }
             finally { camera.targetTexture = previousTarget; RenderTexture.active = previous; RenderTexture.ReleaseTemporary(target); Destroy(pixels); }
         }
+        private System.Collections.Generic.IEnumerable<ServerWorldEntity> WorldEntities() => world.maps.SelectMany(map => map.GetComponentsInChildren<ServerWorldEntity>(true));
         private ulong Id(string name) => world.Parties.Members.Values.First(p => p.Name == name).Id;
         private IEnumerator Step(int stage, Func<bool> condition)
         {
@@ -168,9 +169,11 @@ namespace PersistentWorld.Networking
             yield return Step(10, () => world.Parties.Members[healer].Party == 0);
             yield return Step(11, () => world.Parties.Members[outsider].Party != 0);
             yield return Step(12, () => actors[member].Loadout.Slots[0] == SkillId.Snipe && actors[healer].Loadout.Class == CharacterClass.Healer && actors[leader].Loadout.Class == CharacterClass.Warrior);
-            ServerWorldEntity lootEnemy = FindObjectsByType<ServerWorldEntity>(FindObjectsSortMode.None).First(e =>
+            // The field now sleeps until someone enters; exercise the real wake-up path before loot.
+            world.Teleport(outsider, GameArea.Field, world.mapSpawns[(int)GameArea.Field]);
+            ServerWorldEntity lootEnemy = WorldEntities().First(e =>
                 e.area == GameArea.Field && e.GetComponent<RangedEnemyController>() != null);
-            int RangedEnemyCount() => FindObjectsByType<ServerWorldEntity>(FindObjectsSortMode.None).Count(e =>
+            int RangedEnemyCount() => WorldEntities().Count(e =>
                 e.area == GameArea.Field && e.GetComponent<RangedEnemyController>() != null && !e.GetComponent<Health>().IsDead);
             int rangedBeforeKill = RangedEnemyCount();
             MonsterDropTable lootTable = lootEnemy.GetComponent<MonsterDropTable>();
@@ -185,7 +188,7 @@ namespace PersistentWorld.Networking
             Require(FindObjectsByType<DroppedItem>(FindObjectsSortMode.None).Any(item =>
                 item.ItemId == MonsterDropTable.HealthPotion && item.Quantity == 1 && Vector2.Distance(item.transform.position, lootPosition) < 1),
                 "field death leaves potion quantity unchanged");
-            ScenePortal entrance = FindObjectsByType<ScenePortal>(FindObjectsSortMode.None).First(p => p.Destination == "BossArena" && NetworkGameWorld.AreaAt(p.transform.position) == GameArea.Field);
+            ScenePortal entrance = FindObjectsByType<ScenePortal>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(p => p.Destination == "BossArena" && NetworkGameWorld.AreaAt(p.transform.position) == GameArea.Field);
             foreach (ulong id in actors.Keys.ToArray()) world.Teleport(id, GameArea.Field, (Vector2)entrance.transform.position - NetworkGameWorld.Origin(GameArea.Field) + Vector2.left * .3f);
             yield return Step(13, () => world.Parties.Members[healer].Area == GameArea.Field && world.Parties.Members[healer].Party == 0 && MessageContains(healer, "파티"));
             yield return Step(14, () => actors[member].Loadout.Slots[0] == SkillId.Snipe && MessageContains(member, "마을"));
@@ -244,12 +247,12 @@ namespace PersistentWorld.Networking
             yield return new WaitForSeconds(10.5f);
             Require(world.Parties.Members[member].Area == GameArea.Town && !actors[member].Health.IsDead, "field death returns and revives in town after ten seconds");
             Require(actors[member].GetComponent<SpriteRenderer>().enabled && actors[member].GetComponent<Rigidbody2D>().simulated, "town return restores living presentation and physics");
-            ServerWorldEntity monster = FindObjectsByType<ServerWorldEntity>(FindObjectsSortMode.None).First(e => e.area == GameArea.Field && e.GetComponent<SlimeJumpEnemyController>() != null);
+            ServerWorldEntity monster = WorldEntities().First(e => e.area == GameArea.Field && e.GetComponent<SlimeJumpEnemyController>() != null);
             Vector2 before = monster.transform.position;
             foreach (var actor in actors.Values) actor.Health.Invulnerable = true;
             world.Teleport(leader, GameArea.Field, before - NetworkGameWorld.Origin(GameArea.Field) + Vector2.left * 3);
             pauseAi = false;
-            foreach (ServerWorldEntity entity in FindObjectsByType<ServerWorldEntity>(FindObjectsSortMode.None)) if (entity.area == GameArea.Field) entity.SetSimulation(true);
+            foreach (ServerWorldEntity entity in WorldEntities()) if (entity.area == GameArea.Field) entity.SetSimulation(true);
             yield return new WaitForSeconds(1.5f);
             Require(Vector2.Distance(before, monster.transform.position) > .05f, "actual field AI follows network player");
             world.ReturnToTown(leader); world.Parties.Create(leader, out _);
@@ -260,7 +263,7 @@ namespace PersistentWorld.Networking
             Require(world.Parties.Members[leader].Area == GameArea.BossArena && world.CurrentBoss != null && !string.IsNullOrEmpty(world.CurrentBoss.CurrentPattern), "actual boss AI runs for admitted party");
             Health bossHealth = world.CurrentBoss.GetComponent<Health>();
             Require(bossHealth.TryDamage(100000, Faction.Player) && bossHealth.IsDead && warrior.Loadout.BossSkillBooks == 1, "boss reward granted to admitted player");
-            ScenePortal exit = FindObjectsByType<ScenePortal>(FindObjectsSortMode.None).First(p =>
+            ScenePortal exit = FindObjectsByType<ScenePortal>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(p =>
                 p.Destination == "Field" && NetworkGameWorld.AreaAt(p.transform.position) == GameArea.BossArena);
             world.Teleport(leader, GameArea.BossArena, (Vector2)exit.transform.position - NetworkGameWorld.Origin(GameArea.BossArena));
             world.UsePortal(leader, exit);
@@ -320,7 +323,7 @@ namespace PersistentWorld.Networking
             world.ReturnToTown(leader);
             world.ChangeOnlineClass(leader, actors[leader], CharacterClass.Healer);
             Require(actors[leader].Loadout.Class == CharacterClass.Healer, "healer is selected in town before entering practice");
-            ScenePortal forest = FindObjectsByType<ScenePortal>(FindObjectsSortMode.None).First(p => p.Destination == "Field2");
+            ScenePortal forest = FindObjectsByType<ScenePortal>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(p => p.Destination == "Field2");
             world.Teleport(leader, GameArea.Field, (Vector2)forest.transform.position - NetworkGameWorld.Origin(GameArea.Field));
             world.UsePortal(leader, forest);
             Require(world.Parties.Members[leader].Area == GameArea.Field2 &&

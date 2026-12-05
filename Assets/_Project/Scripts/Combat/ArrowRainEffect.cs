@@ -23,7 +23,7 @@ namespace PersistentWorld.Combat
             GameObject obj = new GameObject("Skill 2 - Arrow Rain");
             obj.transform.position = position;
             obj.transform.localScale = new Vector3(RadiusX / 1.3f, RadiusY / .45f, 1);
-            SpriteRenderer renderer = obj.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = frames[0];
             renderer.sortingOrder = 1100 - Mathf.RoundToInt(position.y * 100f);
             ArrowRainEffect effect = obj.AddComponent<ArrowRainEffect>();
@@ -34,6 +34,9 @@ namespace PersistentWorld.Combat
             return effect;
         }
 
+        public PersistentWorld.Networking.AnimationFrame NetworkClip => new PersistentWorld.Networking.AnimationFrame { kind = 6, start = startedAt, loop = true };
+        public static Sprite NetworkFrame(float elapsed)
+        { if (!LoadFrames()) return null; int index = Mathf.FloorToInt(elapsed / FrameDuration); return frames[index % FrameCount]; }
         private void Update()
         {
             float elapsed = Time.time - startedAt;
@@ -48,7 +51,7 @@ namespace PersistentWorld.Combat
                 Destroy(gameObject);
                 return;
             }
-            spriteRenderer.sprite = frames[frame];
+            if (!PersistentWorld.Networking.NetworkVisualRegistry.Active) spriteRenderer.sprite = frames[frame];
         }
 
         private void ApplyImpact()

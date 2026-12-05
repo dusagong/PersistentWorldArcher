@@ -17,7 +17,7 @@ namespace PersistentWorld.World
             obj.transform.position = at;
             obj.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
             obj.transform.localScale = new Vector3(Random.Range(1.2f, 2.4f), Random.Range(.6f, 1f), 1f);
-            var sr = obj.AddComponent<SpriteRenderer>();
+            var sr = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             sr.sprite = streak; sr.sortingOrder = 2600; sr.color = color;
             obj.AddComponent<Fader>().Begin(Random.Range(.1f, .18f), 1f, -direction * 3f);
         }
@@ -40,7 +40,7 @@ namespace PersistentWorld.World
                 obj.transform.rotation = Quaternion.Euler(0f, 0f, heading - 60f + Random.Range(-55f, 55f));
                 float size = i == 0 ? 1f : .7f;
                 obj.transform.localScale = new Vector3(Random.Range(.55f, 1.3f), Random.Range(.6f, 1.15f), 1f) * size;
-                var sr = obj.AddComponent<SpriteRenderer>();
+                var sr = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
                 sr.sprite = scrape; sr.sortingOrder = -86;
                 sr.flipX = Random.value < .5f; sr.flipY = Random.value < .3f;
                 sr.color = new Color(1f, 1f, 1f, Random.Range(.5f, .85f));
@@ -58,7 +58,7 @@ namespace PersistentWorld.World
             obj.transform.position = at;
             obj.transform.rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             obj.transform.localScale = Vector3.one * size * .4f; // 균열 그림이 커서 줄인다 (그대로면 화면을 가로지르는 뿌리처럼 보인다)
-            var sr = obj.AddComponent<SpriteRenderer>();
+            var sr = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             sr.sprite = crack; sr.sortingOrder = -84; sr.color = new Color(.25f, .3f, .2f, .9f);
             obj.AddComponent<Fader>().Begin(1.8f, 1f, Vector2.zero, .6f);
         }

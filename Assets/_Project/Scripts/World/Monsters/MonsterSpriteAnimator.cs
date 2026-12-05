@@ -60,6 +60,42 @@ namespace PersistentWorld.World
         private Frames frames;
         private float loopTimer;
 
+        private MonsterAnimPhase sampledPhase;
+        private float sampledProgress, sampledAt, sampledDuration = .5f;
+        public PersistentWorld.Networking.AnimationFrame NetworkClip
+        {
+            get
+            {
+                var phase = source != null ? source.Phase : MonsterAnimPhase.Move;
+                float progress = source != null ? source.PhaseProgress : 0, now = Time.unscaledTime;
+                if (sampledPhase == phase && progress > sampledProgress + .0001f && now > sampledAt)
+                    sampledDuration = Mathf.Clamp((now - sampledAt) / (progress - sampledProgress), .01f, 20);
+                else if (sampledPhase != phase) sampledDuration = .5f;
+                sampledPhase = phase; sampledProgress = progress; sampledAt = now;
+                Vector2 face = source != null ? source.Facing : Vector2.zero;
+                bool right = sourceFacesRight ^ (phase != MonsterAnimPhase.Move && Define(art).AttackMirrored);
+                if (visual != null && Mathf.Abs(face.x) > .05f) visual.flipX = right ? face.x < 0 : face.x > 0;
+                return new PersistentWorld.Networking.AnimationFrame { kind = 7, clip = (int)art, phase = (int)phase, progress = progress,
+                    duration = sampledDuration, start = phase == MonsterAnimPhase.Move ? 0 : Time.unscaledTimeAsDouble,
+                    height = height, moving = body != null && body.linearVelocity.sqrMagnitude > .01f,
+                    facing = new Vector2(face.x > .05f ? 1 : face.x < -.05f ? -1 : 0, 0), facesRight = sourceFacesRight };
+            }
+        }
+        public static Sprite NetworkFrame(PersistentWorld.Networking.AnimationFrame clip, float elapsed, ref bool flip)
+        {
+            Frames frames = Load((MonsterArt)clip.clip, clip.height); if (frames == null) return null;
+            MonsterAnimPhase phase = (MonsterAnimPhase)clip.phase;
+            bool facesRight = clip.facesRight ^ (phase != MonsterAnimPhase.Move && Define((MonsterArt)clip.clip).AttackMirrored);
+            if (Mathf.Abs(clip.facing.x) > .05f) flip = facesRight ? clip.facing.x < 0 : clip.facing.x > 0;
+            if (phase == MonsterAnimPhase.Move)
+            { Sprite[] loop = !clip.moving && frames.Idle != null ? frames.Idle : frames.Move; return loop[Mathf.FloorToInt(elapsed / FrameDuration) % loop.Length]; }
+            Definition definition = Define((MonsterArt)clip.clip);
+            int start = phase == MonsterAnimPhase.Windup ? 0 : phase == MonsterAnimPhase.Attack ? definition.WindupEnd : definition.AttackEnd;
+            int end = phase == MonsterAnimPhase.Windup ? definition.WindupEnd : phase == MonsterAnimPhase.Attack ? definition.AttackEnd : frames.Attack.Length;
+            end = Mathf.Clamp(end, start + 1, frames.Attack.Length);
+            float progress = Mathf.Clamp01(clip.progress + elapsed / Mathf.Max(.01f, clip.duration));
+            return frames.Attack[Mathf.Clamp(start + (int)(progress * (end - start)), 0, end - 1)];
+        }
         public bool Ready => frames != null;
 
         private static Definition Define(MonsterArt id) => id switch
@@ -78,6 +114,7 @@ namespace PersistentWorld.World
         private void Awake()
         {
             visual = GetComponent<SpriteRenderer>();
+            PersistentWorld.Networking.NetworkVisualRegistry.Track(visual);
             body = GetComponent<Rigidbody2D>();
         }
 
@@ -97,7 +134,7 @@ namespace PersistentWorld.World
 
         private void Update()
         {
-            if (frames == null) return;
+            if (frames == null || PersistentWorld.Networking.NetworkVisualRegistry.Active) return;
             MonsterAnimPhase phase = source != null ? source.Phase : MonsterAnimPhase.Move;
             if (phase == MonsterAnimPhase.Move)
             {

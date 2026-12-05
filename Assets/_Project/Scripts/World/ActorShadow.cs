@@ -15,7 +15,7 @@ namespace PersistentWorld.World
 
         private Transform target;
         public Transform Target => target;
-        public Vector3 Offset => Vector3.down * footOffset + LightOffset;
+        public Vector3 Offset => Vector3.down * (footOffset + Lift) + LightOffset;
         private Health health;
         private SlimeJumpEnemyController jumper;
         private SpriteRenderer visual;
@@ -34,16 +34,21 @@ namespace PersistentWorld.World
             shadow.jumper = target.GetComponent<SlimeJumpEnemyController>();
             shadow.footOffset = footOffset;
             shadow.hideOnDeath = hideOnDeath;
-            shadow.visual = obj.AddComponent<SpriteRenderer>();
+            shadow.visual = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             shadow.visual.sprite = Blob;
             shadow.visual.color = new Color(0f, 0f, 0f, .32f);
             shadow.visual.sortingOrder = GroundOrder;
             obj.transform.localScale = new Vector3(width, width * .42f, 1f);
-            shadow.LateUpdate();
+            shadow.UpdatePose();
             return shadow;
         }
 
         private void LateUpdate()
+        {
+            if (!PersistentWorld.Networking.NetworkVisualRegistry.Active) UpdatePose();
+        }
+        public void CapturePose() => UpdatePose();
+        private void UpdatePose()
         {
             if (target == null) { Destroy(gameObject); return; }
             bool dead = hideOnDeath && health != null && health.IsDead;

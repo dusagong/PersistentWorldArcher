@@ -19,7 +19,7 @@ namespace PersistentWorld.Combat
             obj.transform.position = origin;
             // The supplied art points left; rotate that axis toward the aim direction.
             obj.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f);
-            SpriteRenderer renderer = obj.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = frames[0];
             renderer.sortingOrder = 1100 - Mathf.RoundToInt(origin.y * 100f);
             SkillOneEffect effect = obj.AddComponent<SkillOneEffect>();
@@ -28,6 +28,9 @@ namespace PersistentWorld.Combat
             return effect;
         }
 
+        public PersistentWorld.Networking.AnimationFrame NetworkClip => new PersistentWorld.Networking.AnimationFrame { kind = 5, start = startedAt, loop = false };
+        public static Sprite NetworkFrame(float elapsed)
+        { if (!LoadFrames()) return null; int index = Mathf.FloorToInt(elapsed / FrameDuration); return frames[Mathf.Min(index, FrameCount - 1)]; }
         private void Update()
         {
             int frame = Mathf.FloorToInt((Time.time - startedAt) / FrameDuration);
@@ -36,7 +39,7 @@ namespace PersistentWorld.Combat
                 Destroy(gameObject);
                 return;
             }
-            spriteRenderer.sprite = frames[frame];
+            if (!PersistentWorld.Networking.NetworkVisualRegistry.Active) spriteRenderer.sprite = frames[frame];
         }
 
         private static bool LoadFrames()

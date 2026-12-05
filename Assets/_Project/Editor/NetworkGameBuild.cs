@@ -23,6 +23,7 @@ namespace PersistentWorld.Editor
         [MenuItem("Tools/Persistent World/Multiplayer/Prepare Cooperative World")]
         public static void Prepare()
         {
+            NetworkFrameCodegen.Validate();
             GameAudioBuilder.Generate();
             ServerSpriteAlphaBuild.Bake();
             const string materials = "Assets/Cainos/Pixel Art Top Down - Basic/Material/";

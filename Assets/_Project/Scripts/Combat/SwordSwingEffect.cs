@@ -35,7 +35,7 @@ namespace PersistentWorld.Combat
             effect.controller = caster;
             effect.direction = aim.normalized;
             effect.startedAt = Time.time;
-            effect.visual = obj.AddComponent<SpriteRenderer>();
+            effect.visual = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             effect.visual.sprite = sword;
             effect.UpdatePose(0);
             return effect;

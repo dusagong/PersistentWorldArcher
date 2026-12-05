@@ -35,7 +35,7 @@ namespace PersistentWorld.Combat
         {
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
-            var renderer = obj.AddComponent<SpriteRenderer>();
+            var renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = sprite;
             renderer.enabled = false;
             return renderer;

@@ -611,7 +611,7 @@ namespace PersistentWorld.World
             GroundBurst.Rubble(start, .7f, quakeDebrisSprites, 6, 3, 0f, .7f);
             var ball = new GameObject("Golem Big Shot");
             patternObjects.Add(ball);
-            SpriteRenderer sprite = ball.AddComponent<SpriteRenderer>();
+            SpriteRenderer sprite = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(ball);
             sprite.sortingOrder = 1500;
             Sprite ballArt = Animated ? (art.HomingBall != null ? art.HomingBall : art.BarrageBall) : null;
             if (ballArt != null)
@@ -1194,7 +1194,7 @@ namespace PersistentWorld.World
             {
                 Vector2 size = statueSprite.bounds.size;
                 statue.transform.position = position - Vector2.up * size.y * .5f;
-                SpriteRenderer body = statue.AddComponent<SpriteRenderer>();
+                SpriteRenderer body = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(statue);
                 body.sprite = statueSprite;
                 SpriteRenderer glow = null;
                 if (statueGlowSprite != null)
@@ -1202,7 +1202,7 @@ namespace PersistentWorld.World
                     var glowObject = new GameObject("Glow");
                     glowObject.transform.SetParent(statue.transform, false);
                     glowObject.transform.localPosition = new Vector3(statueGlowOffset.x, statueGlowOffset.y, -.5f);
-                    glow = glowObject.AddComponent<SpriteRenderer>();
+                    glow = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(glowObject);
                     glow.sprite = statueGlowSprite;
                     glow.color = statueGlowColor;
                 }
@@ -1300,7 +1300,7 @@ namespace PersistentWorld.World
             GameObject bar = new GameObject("Bar");
             bar.transform.SetParent(parent, false);
             bar.transform.localScale = new Vector3(size.x, size.y, 1f);
-            SpriteRenderer renderer = bar.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(bar);
             renderer.sprite = CombatFeedback.Square;
             renderer.color = new Color(safeZoneColor.r, safeZoneColor.g, safeZoneColor.b, .5f);
             renderer.sortingOrder = -450;

@@ -47,7 +47,7 @@ namespace PersistentWorld.World
             {
                 if (pool.Count >= 72) return null;
                 var obj = new GameObject("Abyss painted effect"); obj.transform.SetParent(root, false);
-                e = new Effect { renderer = obj.AddComponent<SpriteRenderer>() }; pool.Add(e);
+                e = new Effect { renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj) }; pool.Add(e);
             }
             e.frames = frames; e.first = first; e.count = count; e.start = Time.time; e.life = Mathf.Max(.02f, life); e.tint = tint; e.loop = loop; e.warning = warning;
             e.renderer.transform.SetPositionAndRotation(position, Quaternion.identity); e.renderer.transform.localScale = new Vector3(size.x, size.y, 1);

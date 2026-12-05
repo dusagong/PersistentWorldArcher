@@ -43,7 +43,7 @@ namespace PersistentWorld.World
         {
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
-            LineRenderer line = obj.AddComponent<LineRenderer>();
+            LineRenderer line = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(obj);
             line.sharedMaterial = Material;
             line.useWorldSpace = true;
             line.loop = true;
@@ -122,7 +122,7 @@ namespace PersistentWorld.World
             spike.start = Time.time + delay;
             spike.scale = size / Mathf.Max(.01f, Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y));
             spike.tilt = Random.Range(-18f, 18f);
-            spike.sprite = obj.AddComponent<SpriteRenderer>();
+            spike.sprite = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             spike.sprite.sprite = sprite;
             spike.sprite.flipX = Random.value < .5f;
             spike.sprite.sortingOrder = 1000 - Mathf.RoundToInt(ground.y * 100f); // 발 높이로 앞뒤 (플레이어와 같은 기준)
@@ -182,7 +182,7 @@ namespace PersistentWorld.World
                 cracks.paths[i] = path;
                 var lineObj = new GameObject("Crack");
                 lineObj.transform.SetParent(obj.transform, false);
-                LineRenderer line = lineObj.AddComponent<LineRenderer>();
+                LineRenderer line = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(lineObj);
                 line.sharedMaterial = material;
                 line.useWorldSpace = true;
                 line.numCornerVertices = 1;
@@ -240,7 +240,7 @@ namespace PersistentWorld.World
             zone.core = zone.Disc("Core", radius * 1.2f, Order + 1);
             var edgeObj = new GameObject("Edge");
             edgeObj.transform.SetParent(obj.transform, false);
-            zone.edge = edgeObj.AddComponent<LineRenderer>();
+            zone.edge = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(edgeObj);
             if (edgeMaterial == null) edgeMaterial = new Material(Shader.Find("Sprites/Default")) { name = "Infection Edge" };
             zone.edge.sharedMaterial = edgeMaterial;
             zone.edge.useWorldSpace = true;
@@ -262,7 +262,7 @@ namespace PersistentWorld.World
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
             obj.transform.localScale = Vector3.one * diameter;
-            var renderer = obj.AddComponent<SpriteRenderer>();
+            var renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = BossTelegraph.CircleSprite;
             renderer.sortingOrder = order;
             return renderer;
@@ -344,7 +344,7 @@ namespace PersistentWorld.World
             reticle.duration = Mathf.Max(.1f, duration);
             reticle.start = Time.time;
             reticle.color = color;
-            reticle.line = obj.AddComponent<LineRenderer>();
+            reticle.line = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(obj);
             if (material == null) material = new Material(Shader.Find("Sprites/Default")) { name = "Infection Reticle" };
             reticle.line.sharedMaterial = material;
             reticle.line.useWorldSpace = true;
@@ -409,7 +409,7 @@ namespace PersistentWorld.World
         {
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
-            var renderer = obj.AddComponent<SpriteRenderer>();
+            var renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = BossTelegraph.CircleSprite;
             renderer.sortingOrder = order;
             return renderer;
@@ -452,7 +452,7 @@ namespace PersistentWorld.World
             drip.size = size;
             drip.color = color;
             drip.start = Time.time;
-            drip.sprite = obj.AddComponent<SpriteRenderer>();
+            drip.sprite = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             drip.sprite.sprite = BossTelegraph.CircleSprite;
             drip.sprite.sortingOrder = 1598;
             drip.Update();
@@ -501,11 +501,11 @@ namespace PersistentWorld.World
             if (poison)
             {
                 var glowObj = new GameObject("Golem Shell Glow");
-                shell.glow = glowObj.AddComponent<SpriteRenderer>();
+                shell.glow = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(glowObj);
                 shell.glow.sprite = BossTelegraph.CircleSprite;
                 shell.glow.sortingOrder = 1598;
             }
-            var renderer = obj.AddComponent<SpriteRenderer>();
+            var renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sortingOrder = 1600; // 공중에 있으니 모든 것 위에
             if (sprite != null)
             {
@@ -521,7 +521,7 @@ namespace PersistentWorld.World
 
             var trailObj = new GameObject("Trail");
             trailObj.transform.SetParent(obj.transform, false);
-            shell.trail = trailObj.AddComponent<LineRenderer>();
+            shell.trail = PersistentWorld.Networking.NetworkVisualRegistry.AddLine(trailObj);
             if (trailMaterial == null) trailMaterial = new Material(Shader.Find("Sprites/Default")) { name = "Golem Shell Trail" };
             shell.trail.sharedMaterial = trailMaterial;
             shell.trail.useWorldSpace = true;
@@ -595,7 +595,7 @@ namespace PersistentWorld.World
             rock.start = Time.time;
             rock.fall = Mathf.Max(.05f, fall);
             rock.spin = Random.Range(-360f, 360f);
-            var renderer = obj.AddComponent<SpriteRenderer>();
+            var renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sortingOrder = 1600; // 공중에 있으니 모든 것 위에
             if (sprite != null)
             {

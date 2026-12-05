@@ -17,6 +17,9 @@ namespace PersistentWorld.Combat
         private Vector2 offset;
         public bool IsFlight { get; private set; }
         public Transform Caster => caster;
+        public PersistentWorld.Networking.AnimationFrame NetworkClip => new PersistentWorld.Networking.AnimationFrame { kind = IsFlight ? 4 : 3, start = startedAt, loop = IsFlight };
+        public static Sprite NetworkFrame(float elapsed, bool flight)
+        { if (!LoadFrames()) return null; int index = Mathf.FloorToInt(elapsed / FrameDuration); return flight ? flightFrames[index % FrameCount] : castFrames[Mathf.Min(index, FrameCount - 1)]; }
 
         public static PowerShotEffect PlayCast(Transform owner, Vector2 direction)
         {
@@ -26,7 +29,7 @@ namespace PersistentWorld.Combat
             obj.transform.position = (Vector2)owner.position + offset;
             // The source bow launches diagonally down-left, unlike the left-facing flight art.
             obj.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 135f);
-            SpriteRenderer renderer = obj.AddComponent<SpriteRenderer>();
+            SpriteRenderer renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = castFrames[0];
             PowerShotEffect effect = obj.AddComponent<PowerShotEffect>();
             effect.spriteRenderer = renderer;
@@ -66,7 +69,7 @@ namespace PersistentWorld.Combat
                 }
                 transform.position = (Vector2)caster.position + offset;
             }
-            spriteRenderer.sprite = IsFlight ? flightFrames[frame % FrameCount] : castFrames[frame];
+            if (!PersistentWorld.Networking.NetworkVisualRegistry.Active) spriteRenderer.sprite = IsFlight ? flightFrames[frame % FrameCount] : castFrames[frame];
             spriteRenderer.sortingOrder = 1100 - Mathf.RoundToInt(transform.position.y * 100f);
         }
 

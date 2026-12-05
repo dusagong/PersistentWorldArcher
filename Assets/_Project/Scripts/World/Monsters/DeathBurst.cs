@@ -25,7 +25,7 @@ namespace PersistentWorld.World
         {
             Bounds bounds = source.bounds;
             float size = Mathf.Max(bounds.size.x, bounds.size.y);
-            GroundBurst.Shatter(bounds.center, size * .55f, Palette(source));
+            GroundBurst.Shatter(bounds.center, size * .55f, PersistentWorld.Networking.NetworkGameWorld.IsServerWorld ? null : Palette(source), source);
             if (size >= BigBodySize) CameraFollow.Shake(.5f, .6f);
             if (!leaveGhost) return;
 
@@ -45,7 +45,7 @@ namespace PersistentWorld.World
         {
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
-            var renderer = obj.AddComponent<SpriteRenderer>();
+            var renderer = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             renderer.sprite = source.sprite;
             renderer.flipX = source.flipX;
             renderer.color = color;
@@ -60,13 +60,18 @@ namespace PersistentWorld.World
             if (sprite == null || sprite.texture.width <= PlaceholderTextureSize) return new[] { source.color };
             if (!sprite.texture.isReadable) return new[] { Stone, Stone * .8f };
             Rect rect = sprite.rect;
+            return Palette(sprite.texture, rect, source.color);
+        }
+        public static Color[] Palette(Texture2D texture, Rect rect, Color tint)
+        {
+            if (texture == null || !texture.isReadable) return new[] { tint };
             var colors = new System.Collections.Generic.List<Color>();
             for (int i = 0; i < 80 && colors.Count < 12; i++)
             {
-                Color c = sprite.texture.GetPixel((int)Random.Range(rect.xMin, rect.xMax), (int)Random.Range(rect.yMin, rect.yMax));
-                if (c.a > .8f) colors.Add(c * source.color);
+                Color c = texture.GetPixel((int)Random.Range(rect.xMin, rect.xMax), (int)Random.Range(rect.yMin, rect.yMax));
+                if (c.a > .8f) colors.Add(c * tint);
             }
-            return colors.Count > 0 ? colors.ToArray() : new[] { source.color };
+            return colors.Count > 0 ? colors.ToArray() : new[] { tint };
         }
 
         private void Update()
