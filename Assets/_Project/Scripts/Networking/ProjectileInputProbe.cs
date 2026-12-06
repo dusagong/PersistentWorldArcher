@@ -17,6 +17,10 @@ namespace PersistentWorld.Networking
         private bool started;
         private int checks;
         private float deadline;
+        private NetworkGameView view;
+        private WorldFrameEncoder encoder;
+        private readonly WorldFrameDecoder decoder = new WorldFrameDecoder();
+        private GameObject renderRoot;
         private void Start() { world = GetComponent<NetworkGameWorld>(); deadline = Time.realtimeSinceStartup + 50; }
         private void Update()
         {
@@ -44,9 +48,28 @@ namespace PersistentWorld.Networking
             var frame = (GameFrame)capture.Invoke(world, new object[] { GameArea.Town, NetworkVisualRegistry.Sprites(), NetworkVisualRegistry.Lines() });
             return frame.sprites.Any(v => v.id == renderer.GetInstanceID());
         }
+        private void CheckRenderPipeline(Projectile shot, Vector2 movement, string label)
+        {
+            var renderer = shot.GetComponentsInChildren<SpriteRenderer>().First(r => r.enabled);
+            var capture = typeof(NetworkGameWorld).GetMethod("Capture", BindingFlags.Instance | BindingFlags.NonPublic);
+            var source = (GameFrame)capture.Invoke(world, new object[] { GameArea.Town, NetworkVisualRegistry.Sprites(), NetworkVisualRegistry.Lines() });
+            GameFrame decoded = decoder.Decode(encoder.Encode(source));
+            SpriteFrame transmitted = decoded.sprites.FirstOrDefault(s => s.id == renderer.GetInstanceID());
+            Check(transmitted != null && transmitted.follow == 0, label + " independent projectile in decoded snapshot");
+            view.Apply(decoded);
+            int localVisual = actor.GetComponent<SpriteRenderer>().GetInstanceID();
+            view.Animate(1, localVisual, actor.transform.position + (Vector3)(movement * .2f), movement);
+            SpriteRenderer displayed = view.Visual(renderer.GetInstanceID());
+            Check(displayed != null && displayed.enabled && displayed.sprite != null && displayed.color.a > 0 &&
+                displayed.transform.lossyScale.sqrMagnitude > .01f && displayed.sprite.texture == renderer.sprite.texture,
+                label + " client renderer retains arrow");
+        }
         private IEnumerator Run()
         {
             yield return new WaitForSeconds(.2f);
+            renderRoot = new GameObject("Projectile Input Client Render Test");
+            view = new NetworkGameView(world.assets, renderRoot.transform);
+            encoder = new WorldFrameEncoder(GameArea.Town);
             foreach (string action in new[] { "movement", "dodge", "skill", "menu" })
             {
                 ResetActor(); yield return new WaitForSeconds(.05f);
@@ -83,6 +106,29 @@ namespace PersistentWorld.Networking
             yield return new WaitForSeconds(.14f);
             var doubled = UnityEngine.Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None).Where(p => p.IsBasicAttack).ToArray();
             Check(doubled.Length == 2 && doubled.All(Captured), "both buff arrows survive dodge");
+            // Exercise every WASD direction against every firing direction through real delta encoding,
+            // decoding and client animation, including the local movement prediction override.
+            Vector2[] directions = { Vector2.up, Vector2.left, Vector2.down, Vector2.right };
+            string[] keys = { "W", "A", "S", "D" };
+            for (int aimIndex = 0; aimIndex < directions.Length; aimIndex++)
+                for (int moveIndex = 0; moveIndex < directions.Length; moveIndex++)
+                {
+                    ResetActor(); yield return new WaitForSeconds(.1f);
+                    actor.SetAim(directions[aimIndex]);
+                    Check(actor.TryBasicAttack(), "start aim=" + keys[aimIndex] + " move=" + keys[moveIndex]);
+                    yield return new WaitForSeconds(.22f);
+                    Projectile shot = Arrow(); Check(shot != null, "WASD arrow launched");
+                    Vector3 first = shot.transform.position;
+                    for (int sample = 0; sample < 4; sample++)
+                    {
+                        world.Input(id, directions[moveIndex], directions[aimIndex], actor.transform.position + (Vector3)directions[aimIndex], 0);
+                        yield return new WaitForSeconds(.1f);
+                        Check(shot != null, "WASD flight survives sample=" + sample);
+                        CheckRenderPipeline(shot, directions[moveIndex], keys[aimIndex] + "/" + keys[moveIndex] + "/" + sample);
+                    }
+                    Check(Vector3.Distance(first, shot.transform.position) > 3, "WASD flight advances independently");
+                }
+            view.Clear(); Destroy(renderRoot);
             ResetActor(); yield return new WaitForSeconds(.1f);
             Check(actor.TryBasicAttack(), "start basic before death");
             actor.Health.KeepOnDeath();

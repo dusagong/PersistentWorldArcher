@@ -20,7 +20,7 @@ try {
     if (-not $ready) { throw 'Test server not ready' }
     $peer = Start-Process -FilePath $binary -ArgumentList @('-batchmode','-nographics','-logFile',('"'+$peerLog+'"'),'-pwa-connect','ws://127.0.0.1:17979','-pwa-code',$env:PWA_JOIN_CODE,'-pwa-name','ProjectileCheck','-pwa-account-mode','demo','-pwa-class','0','-pwa-party-probe') -WindowStyle Hidden -PassThru
     if (-not $server.WaitForExit(60000)) { throw 'Projectile test timed out' }
-    Select-String -LiteralPath $serverLog -Pattern 'PWA_PROJECTILE_CHECK|PWA_PROJECTILE_INPUT_'
+    Select-String -LiteralPath $serverLog -Pattern 'PWA_PROJECTILE_INPUT_'
     if ($server.ExitCode -ne 0 -or -not (Select-String -LiteralPath $serverLog -Pattern 'PWA_PROJECTILE_INPUT_OK' -Quiet)) { throw "Projectile input regression failed. Logs: $logs" }
     "PWA_PROJECTILE_INPUT_VALIDATED $logs"
 } finally {
