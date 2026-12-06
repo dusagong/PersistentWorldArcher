@@ -35,10 +35,13 @@ namespace PersistentWorld.Networking
         }
         private void TravelTo(ulong id, GameArea source, GameArea destination)
         {
+            if (source != destination && !manager.GetComponent<NetworkSandbox>().Capacity.CanEnter(destination, Population(destination), out string reason))
+            { Message(id, reason); return; }
             Vector2 point = GateArrival(source, destination);
             if (destination == GameArea.Town) ReturnToTownAt(id, point);
             else Teleport(id, destination, point - Origin(destination));
         }
+        public int Population(GameArea area) => Parties.Members.Values.Count(member => member.Area == area);
         private void ReturnToTownAt(ulong id, Vector2 worldPoint)
         {
             if (!Actors.TryGetValue(id, out var actor)) return;

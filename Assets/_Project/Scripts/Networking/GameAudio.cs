@@ -11,7 +11,15 @@ namespace PersistentWorld.Networking
         public static float MusicVolume
         {
             get => PlayerPrefs.GetFloat("pwa-music-volume", .3f);
-            set { PlayerPrefs.SetFloat("pwa-music-volume", Mathf.Clamp01(value)); if (music != null) music.volume = Mathf.Clamp01(value); }
+            set
+            {
+                float volume = Mathf.Clamp01(value);
+                if (volume < .005f) volume = 0; // The menu rounds this range to 0%.
+                PlayerPrefs.SetFloat("pwa-music-volume", volume); PlayerPrefs.Save();
+                ApplyMusicVolume(volume);
+                if (NetworkSandbox.HasArgument("-pwa-audio-validation"))
+                    Debug.Log($"PWA_MUSIC_STATE volume={volume:R} mute={music?.mute} playing={music?.isPlaying}");
+            }
         }
         public static float EffectVolume
         {
@@ -31,12 +39,19 @@ namespace PersistentWorld.Networking
             Debug.Log("PWA_AUDIO_LOADED themes=" + (town != null && field != null) + " effects=" + (bow != null && sword != null && hit != null && hurt != null));
         }
         public static void StartMusic() => SetArea(GameArea.Town);
+        private static void ApplyMusicVolume(float volume)
+        {
+            if (music == null) return;
+            music.volume = volume; music.mute = volume == 0;
+            if (volume == 0) music.Stop();
+            else if (music.clip != null && !music.isPlaying) music.Play();
+        }
         public static void SetArea(GameArea area)
         {
             Ensure(); if (music == null) return;
             AudioClip clip = area == GameArea.Town || area == GameArea.Tutorial ? town : field;
-            if (clip == music.clip && music.isPlaying) return;
-            music.clip = clip; if (clip != null) music.Play();
+            if (clip != music.clip) music.clip = clip;
+            ApplyMusicVolume(MusicVolume);
         }
         private static void Play(AudioClip clip) { if (effects != null && clip != null) effects.PlayOneShot(clip); }
         public static void Hit(bool player)

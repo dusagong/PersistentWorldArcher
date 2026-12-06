@@ -70,6 +70,7 @@ namespace PersistentWorld.Networking
                         -6 => PersistentWorld.World.SlimeJumpEnemyController.CircleSprite,
                         -7 => PersistentWorld.World.DroppedItem.Circle,
                         -8 => null, // 늑대 위치 표시: 그림은 WolfPuppet이 직접 그린다
+                        TrainingDummy.NetworkTexture => TrainingDummy.TargetSprite,
                         _ => square
                     };
                     if (data.texture >= 0 && assets.TryGet(data.texture, out Texture2D texture) && data.rect.width > 0 && data.rect.height > 0)

@@ -86,6 +86,12 @@ namespace PersistentWorld.Networking
             yield return new WaitForSeconds(.5f); NextUntilClosed();
             if (!Check(Quest(id).step == 1, "reach real world point")) yield break;
             var dummy = questDummies[id];
+            var dummyVisual = dummy.GetComponent<SpriteRenderer>();
+            if (!Check(dummyVisual.sprite == TrainingDummy.TargetSprite && dummyVisual.enabled && dummyVisual.gameObject.activeInHierarchy,
+                "quest target visible without tutorial enemy art")) yield break;
+            var dummyFrame = Capture(GameArea.Town, NetworkVisualRegistry.Sprites(), NetworkVisualRegistry.Lines());
+            if (!Check(dummyFrame.sprites.Any(s => s.id == dummyVisual.GetInstanceID() && s.texture == TrainingDummy.NetworkTexture && s.color.a > 0),
+                "quest target included in client snapshot")) yield break;
             if (!Check(!Physics2D.OverlapCircleAll(dummy.transform.position, .65f).Any(c => !c.isTrigger && c.GetComponentInParent<WorldObstacle>() != null), "dummy clear of map obstacles")) yield break;
             actor.transform.position = dummy.transform.position + Vector3.left * 1.1f;
             actor.GetComponent<Rigidbody2D>().position = actor.transform.position; Physics2D.SyncTransforms();

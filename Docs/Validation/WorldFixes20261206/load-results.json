@@ -1,0 +1,50 @@
+{
+  "machine": "Local Windows test host; server and generators share hardware",
+  "durationSeconds": 30,
+  "measured": [
+    {
+      "mode": "Combat",
+      "players": 4,
+      "passed": true,
+      "averageCores": 0.2025061929357305,
+      "peakMB": 334.83203125,
+      "fullPopulationSamples": 26,
+      "log": "C:\\Users\\yoonseungjae\\Documents\\26_2\\게임개발\\projects\\PersistentWorldArcher\\Library\\Validation\\Load-Combat-4-20261206-195425"
+    },
+    {
+      "mode": "Combat",
+      "players": 8,
+      "passed": true,
+      "averageCores": 0.24939831581438165,
+      "peakMB": 335.93359375,
+      "fullPopulationSamples": 23,
+      "log": "C:\\Users\\yoonseungjae\\Documents\\26_2\\게임개발\\projects\\PersistentWorldArcher\\Library\\Validation\\Load-Combat-8-20261206-195501"
+    },
+    {
+      "mode": "Idle",
+      "players": 4,
+      "passed": true,
+      "averageCores": 0.06070134813016999,
+      "peakMB": 314.60546875,
+      "fullPopulationSamples": 30,
+      "log": "C:\\Users\\yoonseungjae\\Documents\\26_2\\게임개발\\projects\\PersistentWorldArcher\\Library\\Validation\\Load-Idle-4-20261206-195226"
+    },
+    {
+      "mode": "Idle",
+      "players": 8,
+      "passed": true,
+      "averageCores": 0.08641994478300691,
+      "peakMB": 323.828125,
+      "fullPopulationSamples": 30,
+      "log": "C:\\Users\\yoonseungjae\\Documents\\26_2\\게임개발\\projects\\PersistentWorldArcher\\Library\\Validation\\Load-Idle-8-20261206-195344"
+    }
+  ],
+  "configuredLimits": {
+    "eachField": 100,
+    "bossParty": 4,
+    "server": 100,
+    "town": 100
+  },
+  "hundredPlayerTest": "NOT RUN: capacity configuration and boundary logic verified; 100 simultaneous real clients and sustained performance not verified",
+  "limits": "Short preliminary measurements, not a production capacity guarantee. CPU figures are process CPU-seconds / wall-seconds (vCPU cores), not whole-machine percentage."
+}

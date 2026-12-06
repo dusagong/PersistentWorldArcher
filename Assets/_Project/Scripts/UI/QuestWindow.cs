@@ -214,7 +214,7 @@ namespace PersistentWorld.UI
             if (point.z < 0) return;
             var rect = new Rect(point.x / Scale - 90, (Screen.height - point.y) / Scale - 64, 180, 50);
             var old = GUI.color; GUI.color = Color.yellow;
-            GUI.Label(rect, Frame.step == 0 ? "▼ 이동 목표" : "▼ 평타 연습", heading); GUI.color = old;
+            GUI.Label(rect, Frame.step == 0 ? "▼ 이동 목표" : "▼ 허수아비", heading); GUI.color = old;
         }
         private void DrawJournal()
         {

@@ -20,6 +20,7 @@ namespace PersistentWorld.Networking
         private string status = "서버 주소를 입력하고 접속하세요.";
         private string serverPassword;
         private int limit;
+        public ServerCapacity Capacity { get; private set; } = new ServerCapacity();
         private bool connecting;
         private int connectionGeneration;
         private bool demo, selectClass, loggingOut;
@@ -106,7 +107,7 @@ namespace PersistentWorld.Networking
             try
             {
                 Application.targetFrameRate = 60;
-                limit = Setting("PWA_MAX_PLAYERS", 4, 1, 32);
+                Capacity = ServerCapacity.FromEnvironment(); limit = Capacity.Total;
                 int port = Setting("PWA_GAME_PORT", 7777, 1024, 65535);
                 serverPassword = Environment.GetEnvironmentVariable("PWA_JOIN_CODE") ?? "";
                 if (serverPassword.Length > 64) throw new ArgumentException("PWA_JOIN_CODE must be at most 64 characters.");
@@ -225,7 +226,10 @@ namespace PersistentWorld.Networking
             try { ticket = JsonUtility.FromJson<Ticket>(Encoding.UTF8.GetString(request.Payload)); }
             catch (ArgumentException) { return; }
             if (ticket == null || ticket.protocol != Protocol || ticket.schema != FrameBinarySchema.Signature || ticket.code != serverPassword) return;
-            if (admitted.Count >= limit) { response.Reason = "서버 정원이 찼습니다."; return; }
+            NetworkGameWorld capacityWorld = NetworkGameWorld.Instance;
+            int pending = capacityWorld != null ? Math.Max(0, admitted.Count - capacityWorld.Actors.Count) : 0;
+            if (!Capacity.CanAdmit(admitted.Count, capacityWorld?.Population(GameArea.Town) ?? 0, pending, out string capacityReason))
+            { response.Reason = capacityReason; return; }
             if (NetworkGameWorld.Instance is NetworkGameWorld world && !world.ReserveCharacter(request.ClientNetworkId, ticket.characterKey, out string reason, ticket.mode ?? "resume", ticket.selected))
             { response.Reason = reason; return; }
             admitted.Add(request.ClientNetworkId);

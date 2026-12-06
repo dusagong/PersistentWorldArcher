@@ -1,0 +1,23 @@
+2026-12-06 verification notes
+
+Changes
+- Quest/practice targets no longer copy an arbitrary enemy sprite from an inactive tutorial template. A built-in archery target is reconstructed by both server and client using texture tag -9. The town quest marker explicitly names the target.
+- BGM values displayed as 0% are normalized to zero. The music AudioSource is stopped and muted, and changing maps/login music cannot restart it while muted. Restoring volume resumes music. Preferences are saved immediately.
+- Default total, town and each field capacity: 100. Boss/party capacity remains 4. PWA_MAX_PLAYERS, PWA_TOWN_CAPACITY and PWA_FIELD_CAPACITY accept 1..100. New arrivals reserve town slots while approval is pending; normal portal travel rejects a full destination. Emergency returns to town still take priority if customized town limits are lower than total connections; keep town >= total for strict admission bounds.
+
+Verified
+- Windows and Linux builds passed.
+- Release regression checks: 13; quest editor checks: 134.
+- Full local quest runtime passed, including target renderer enabled, target transmitted in the town snapshot, and an actual arrow hit advancing the quest.
+- Local real-client load: 4/8 connected idle, 4/8 moving and fighting; 30 seconds per case. Admission overflow rejected. Combat probes verify attacks, enemy/player damage, animation descriptors and frame continuity.
+- See load-results.json for CPU/RAM measurements and original log directories.
+
+Limitations
+- Windows server and generators share one 32GB computer; these short runs do not establish production/Railway capacity.
+- 100 real simultaneous clients have NOT been tested. A 100-player configuration is not a 100-player performance guarantee.
+- New visible build UI review is pending user handling the Windows network security prompt. Audio stop state is tested programmatically; no claim of an acoustic recording/listening test.
+
+Repeat local load (from repository root)
+./Deploy/Test-LocalLoad.ps1 -Client Builds/Release-20261206-world-fixes/CooperativeWindows/PwaCoop.exe -Players 8 -Mode Idle -Seconds 30
+./Deploy/Test-LocalLoad.ps1 -Client Builds/Release-20261206-world-fixes/CooperativeWindows/PwaCoop.exe -Players 8 -Mode Combat -Seconds 60
+The launcher targets loopback only, isolates demo data, rejects low available generator RAM, and stops only processes it starts. Increase Players gradually on an adequately sized generator machine.

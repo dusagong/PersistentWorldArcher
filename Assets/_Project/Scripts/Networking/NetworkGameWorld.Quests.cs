@@ -105,15 +105,11 @@ namespace PersistentWorld.Networking
         private void CreateQuestDummy(ulong id)
         {
             if (questDummies.TryGetValue(id, out var existing) && existing != null) return;
-            var template = maps[(int)GameArea.Tutorial].GetComponentInChildren<TrainingDummy>(true);
-            if (template == null) return;
             var root = new GameObject("Quest Practice Target " + id);
             int station = 0; while (questStations.ContainsValue(station)) station++;
             questStations[id] = station;
             root.transform.SetParent(maps[(int)GameArea.Town], true); root.transform.position = ClearQuestPoint(QuestDummyTarget + Vector2.right * ((station - 1.5f) * 1.5f));
-            var sprite = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(root); sprite.sprite = template.GetComponent<SpriteRenderer>().sprite; sprite.sortingOrder = 1000 - Mathf.RoundToInt(root.transform.position.y * 100);
-            float width = sprite.sprite != null ? sprite.sprite.bounds.size.x : 1;
-            root.transform.localScale = Vector3.one * (1.1f / Mathf.Max(.01f, width));
+            TrainingDummy.AddVisual(root);
             root.AddComponent<CircleCollider2D>().radius = .4f / root.transform.localScale.x;
             var health = root.AddComponent<Health>(); health.Configure(Faction.Enemy, 10000, false);
             health.Died += _ => health.Configure(Faction.Enemy, 10000, false);

@@ -669,6 +669,7 @@ namespace PersistentWorld.Networking
                 else if (sprite.name == "Boss Telegraph Circle") texture = -4;
                 else if (sprite.name == "Boss Telegraph Frame") texture = -5;
                 else if (sprite.name == DroppedItem.CircleSpriteName) texture = -7;
+                else if (sprite.name == TrainingDummy.SpriteName) texture = TrainingDummy.NetworkTexture;
                 Transform follow = renderer.GetComponent<ActorShadow>()?.Target;
                 if (renderer.GetComponent<ClassSheetEffect>() is ClassSheetEffect sheet) follow = sheet.Owner;
                 if (renderer.GetComponent<BasicAttackEffect>() is BasicAttackEffect bow) follow = bow.Owner;
