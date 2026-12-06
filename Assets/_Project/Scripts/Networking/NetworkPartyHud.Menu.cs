@@ -12,7 +12,12 @@ namespace PersistentWorld.Networking
         private float menuOpenedAt = -10f, menuPopFrom = .9f;
         private int menuDrawnFrame = -10;
         private MenuPage poppedPage;
-        private void ReleaseMenuStyle() => menuTheme.Dispose();
+        private void ReleaseMenuStyle()
+        {
+            menuTheme.Dispose();
+            foreach (var portrait in partyPortraits.Values) if (portrait.built && portrait.texture != null) Destroy(portrait.texture);
+            partyPortraits.Clear();
+        }
         private void CloseMenu() { menu = false; Send(PartyCommand.Menu); PersistentWorld.UI.UiSound.Close(); }
         private void OpenMenuPage(MenuPage value) { page = value; scroll = menuScroll = Vector2.zero; if (value == MenuPage.Skills) Send(PartyCommand.QuestAction, first: 4); }
         internal void DismissForQuest() { menu = context = false; }
@@ -48,12 +53,21 @@ namespace PersistentWorld.Networking
         private static readonly Color PartyTrack = new Color32(16, 14, 12, 180);
         private const float PartyDangerRatio = .3f;
         private GUIStyle partyNameStyle, partyCaptionStyle, partyValueStyle, partyHintStyle, partyButtonStyle, partyButtonSubStyle, partyLeaveStyle;
-        private readonly System.Collections.Generic.Dictionary<int, Texture2D> partyPortraits = new System.Collections.Generic.Dictionary<int, Texture2D>();
+        private readonly System.Collections.Generic.Dictionary<int, (Texture2D texture, Rect uv, bool built)> partyPortraits = new System.Collections.Generic.Dictionary<int, (Texture2D, Rect, bool)>();
         private static readonly Color PartyOutline = new Color32(23, 19, 15, 255);
         private static readonly Color PartyBrass = new Color32(122, 85, 32, 255);
         private static readonly Color PartyBrassLight = new Color32(236, 199, 122, 255);
-        // 초상화: 인벤토리 캐릭터 그림에서 얼굴 부분만 잘라 쓴다 (텍스처 좌표, 아래가 0)
-        private static readonly Rect PortraitFace = new Rect(.3f, .47f, .4f, .4f);
+        // 초상화: 새 캐릭터 그림(오른쪽을 보는 옆모습 첫 장)에서 얼굴 부분만 잘라 쓴다. 그림 영역 안의 비율, 아래가 0
+        private const int PortraitDirection = 3; // 3 = 오른쪽
+        private static Rect PortraitFace(CharacterClass character) => character switch
+        {
+            CharacterClass.Healer => new Rect(.49f, .468f, .52f, .323f),
+            CharacterClass.Warrior => new Rect(.37f, .504f, .56f, .372f),
+            _ => new Rect(.24f, .528f, .72f, .364f),
+        };
+        // 새 그림이 없을 때 쓰는 예전 인벤토리 그림의 얼굴 자리 (텍스처 좌표, 아래가 0)
+        private static readonly Rect LegacyPortraitFace = new Rect(.3f, .47f, .4f, .4f);
+        private const int PortraitSize = 48;
         private static readonly string[] CrestIcon =
         {
             "xxxxxxxxx", "x.......x", "x..xxx..x", "x..xxx..x", "x...x...x", ".x.....x.", "..x...x..", "...x.x...", "....x....",
@@ -118,10 +132,50 @@ namespace PersistentWorld.Networking
             partyLeaveStyle = new GUIStyle(partyNameStyle) { fontSize = 11, alignment = TextAnchor.MiddleCenter };
         }
 
-        private Texture2D PartyPortrait(int character)
+        private (Texture2D texture, Rect uv, bool built) PartyPortrait(int character)
         {
-            if (!partyPortraits.TryGetValue(character, out Texture2D texture))
-                partyPortraits[character] = texture = Resources.Load<Texture2D>("Characters/" + (CharacterClass)character + "InventoryIdle");
+            if (!partyPortraits.TryGetValue(character, out var portrait))
+            {
+                Texture2D built = BuildPortrait((CharacterClass)character);
+                portrait = built != null ? (built, new Rect(0, 0, 1, 1), true)
+                    : (Resources.Load<Texture2D>("Characters/" + (CharacterClass)character + "InventoryIdle"), LegacyPortraitFace, false);
+                partyPortraits[character] = portrait;
+            }
+            return portrait;
+        }
+
+        // 큰 원본에서 얼굴만 잘라 작은 그림으로 한 번 줄여 둔다. 원본(수백 px)을 20px로 바로 그리면 밉맵이 없어 거칠게 깨진다.
+        private static Texture2D BuildPortrait(CharacterClass character)
+        {
+            Sprite sprite = PersistentWorld.Player.SteamCharacterArt.Frame(character, PersistentWorld.Player.CharacterMotion.Idle, PortraitDirection, 0);
+            if (sprite == null || !sprite.texture.isReadable) return null;
+            Texture2D source = sprite.texture;
+            Rect area = sprite.rect, face = PortraitFace(character);
+            int side = Mathf.Max(PortraitSize, Mathf.RoundToInt(face.width * area.width));
+            int x0 = Mathf.Clamp(Mathf.RoundToInt(area.x + face.x * area.width), 0, source.width - side);
+            int y0 = Mathf.Clamp(Mathf.RoundToInt(area.y + face.y * area.height), 0, source.height - side);
+            Color[] pixels;
+            try { pixels = source.GetPixels(x0, y0, side, side); }
+            catch (UnityException) { return null; }
+            var result = new Color[PortraitSize * PortraitSize];
+            for (int y = 0; y < PortraitSize; y++)
+                for (int x = 0; x < PortraitSize; x++)
+                {
+                    // 상자 평균 (알파를 곱해 섞어 가장자리에 검은 테가 끼지 않게)
+                    int sx0 = x * side / PortraitSize, sx1 = Mathf.Max(sx0 + 1, (x + 1) * side / PortraitSize);
+                    int sy0 = y * side / PortraitSize, sy1 = Mathf.Max(sy0 + 1, (y + 1) * side / PortraitSize);
+                    float r = 0, g = 0, b = 0, a = 0; int count = 0;
+                    for (int sy = sy0; sy < sy1; sy++)
+                        for (int sx = sx0; sx < sx1; sx++)
+                        {
+                            Color c = pixels[sy * side + sx];
+                            r += c.r * c.a; g += c.g * c.a; b += c.b * c.a; a += c.a; count++;
+                        }
+                    result[y * PortraitSize + x] = a > 0 ? new Color(r / a, g / a, b / a, a / count) : Color.clear;
+                }
+            var texture = new Texture2D(PortraitSize, PortraitSize, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = character + " Party Portrait" };
+            texture.SetPixels(result);
+            texture.Apply(false, true);
             return texture;
         }
 
@@ -216,11 +270,12 @@ namespace PersistentWorld.Networking
             RpgGuiTheme.Fill(new Rect(face.x + 1, face.y + 1, face.width - 2, face.height - 2), WithAlpha(rim, alpha));
             var inner = new Rect(face.x + 2, face.y + 2, face.width - 4, face.height - 4);
             RpgGuiTheme.Fill(inner, new Color32(28, 26, 30, 255));
-            if (Event.current.type == EventType.Repaint && PartyPortrait(member.character) is Texture2D portrait)
+            var portrait = PartyPortrait(member.character);
+            if (Event.current.type == EventType.Repaint && portrait.texture != null)
             {
                 Color previous = GUI.color;
                 GUI.color = down ? new Color(.55f, .55f, .55f, .8f) : Color.white;
-                GUI.DrawTextureWithTexCoords(inner, portrait, PortraitFace);
+                GUI.DrawTextureWithTexCoords(inner, portrait.texture, portrait.uv);
                 GUI.color = previous;
             }
 
