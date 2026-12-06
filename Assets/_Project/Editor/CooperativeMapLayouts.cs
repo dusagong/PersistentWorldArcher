@@ -33,6 +33,9 @@ namespace PersistentWorld.Editor
                 .Select(e => e.GetComponent<SpriteRenderer>()?.sprite).FirstOrDefault(s => s != null);
             foreach (ScenePortal portal in map.GetComponentsInChildren<ScenePortal>(true))
                 Object.DestroyImmediate(portal.gameObject);
+            // 포탈이 없는 연습장에는 보스방 문 장식도 남기지 않는다
+            Transform golemGate = map.Find(BossEntranceDressingBuilder.GolemRootName);
+            if (golemGate != null) Object.DestroyImmediate(golemGate.gameObject);
             foreach (Transform child in map)
             {
                 Vector3 position = child.position;

@@ -91,6 +91,7 @@ namespace PersistentWorld.Editor
                 for(int i=0;i<ZoneNames.Length;i++)CaveFloorBuilder.FitEncounterPoints(root.transform.Find(ZoneNames[i]),Sizes[i],placedGround);
                 Portal(root.transform,new(-29,-19),"CavePrevious","1층으로 돌아가기 · F");
                 Portal(root.transform,new(26,23),"CaveNext","아래층으로 · F");
+                BossEntranceDressingBuilder.DressAbyssGate(root.transform);
                 var camera=new GameObject("Main Camera").AddComponent<Camera>();camera.tag="MainCamera";camera.orthographic=true;camera.orthographicSize=5.5f;
                 camera.backgroundColor=new(.035f,.031f,.035f);camera.clearFlags=CameraClearFlags.SolidColor;camera.transform.position=(Vector3)Entrance+Vector3.back*10;
                 var actor=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Networking/CooperativeActor.prefab"));
