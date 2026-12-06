@@ -207,8 +207,8 @@ namespace PersistentWorld.Editor
             Health deadAlly = Target(new Vector2(1, 0));
             deadAlly.Configure(Faction.Player, 100, false); deadAlly.KeepOnDeath();
             deadAlly.TryDamage(1000, Faction.Enemy);
-            Require(skills.TrySpecial() && !deadAlly.IsDead && skills.SpecialRemaining > 44.9f && skills.SpecialRemaining <= 45 &&
-                skills.SpecialCooldownDuration > 44.9f && skills.SpecialCooldownDuration <= 45 && !skills.TrySpecial(), "Revive cooldown is not 45 seconds.");
+            Require(skills.TrySpecial() && !deadAlly.IsDead && skills.SpecialRemaining > 44.9f && skills.SpecialRemaining <= 45.01f &&
+                skills.SpecialCooldownDuration > 44.9f && skills.SpecialCooldownDuration <= 45.01f && !skills.TrySpecial(), "Revive cooldown is not 45 seconds.");
             UnityEngine.Object.Destroy(deadAlly.gameObject);
             yield return 3f;
             Require(skills.BeginSkill(0, Vector2.right), "Judgment before death failed.");

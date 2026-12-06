@@ -49,20 +49,20 @@ namespace PersistentWorld.Editor
                 PlayerFrame after = new PlayerFrame { character = (int)type, hp = 100, position = Vector2.left * .1f };
                 observe.Invoke(pose, new object[] { before, Vector2.left, 0, 1f });
                 observe.Invoke(pose, new object[] { after, Vector2.left, 0, 1.1f });
-                var online = (Sprite)sample.Invoke(pose, new object[] { 1.1f, null });
+                var online = (Sprite)sample.Invoke(pose, new object[] { 1.1f, null, null });
                 Check(online.texture.name == type + "Side" && (bool)poseType.GetProperty("FlipX", flags).GetValue(pose), "online left walk uses same art and mirror");
                 PlayerFrame attacking = new PlayerFrame { character = (int)type, hp = 100, position = Vector2.right, attacks = 1 };
                 observe.Invoke(pose, new object[] { attacking, Vector2.up, 0, 2f });
                 foreach (float now in new[] { 2.01f, 2.09f })
                 {
-                    var runningAttack = (Sprite)sample.Invoke(pose, new object[] { now, null });
+                    var runningAttack = (Sprite)sample.Invoke(pose, new object[] { now, null, null });
                     Check(runningAttack == SteamCharacterArt.Frame(type, CharacterMotion.Walk, 3, now),
                         "moving basic attack keeps advancing run frames and movement facing");
                 }
-                var predicted = (Sprite)sample.Invoke(pose, new object[] { 2.09f, (Vector2?)Vector2.left });
+                var predicted = (Sprite)sample.Invoke(pose, new object[] { 2.09f, (Vector2?)Vector2.left, null });
                 Check(predicted.texture.name == type + "Side" && (bool)poseType.GetProperty("FlipX", flags).GetValue(pose),
                     "local predicted movement keeps run direction during attack");
-                var stoppedAttack = (Sprite)sample.Invoke(pose, new object[] { 2.09f, (Vector2?)Vector2.zero });
+                var stoppedAttack = (Sprite)sample.Invoke(pose, new object[] { 2.09f, (Vector2?)Vector2.zero, null });
                 Check(stoppedAttack == SteamCharacterArt.Frame(type, CharacterMotion.BasicAttack, 2, .09f),
                     "stationary attack retains attack facing and pose");
                 Check(Mathf.Abs(SteamCharacterArt.Frames(type + "Front")[0].bounds.size.y - 1.08f) < .001f,
@@ -76,10 +76,10 @@ namespace PersistentWorld.Editor
                 var stoppedPose = Activator.CreateInstance(poseType, true);
                 observe.Invoke(stoppedPose, new object[] { before, Vector2.left, 0, 3f });
                 observe.Invoke(stoppedPose, new object[] { after, Vector2.left, 0, 3.1f });
-                sample.Invoke(stoppedPose, new object[] { 3.1f, null });
+                sample.Invoke(stoppedPose, new object[] { 3.1f, null, null });
                 var still = new PlayerFrame { character = (int)type, hp = 100, position = after.position };
                 observe.Invoke(stoppedPose, new object[] { still, Vector2.left, 0, 3.2f });
-                var idleAfterWalk = (Sprite)sample.Invoke(stoppedPose, new object[] { 3.2f, null });
+                var idleAfterWalk = (Sprite)sample.Invoke(stoppedPose, new object[] { 3.2f, null, null });
                 Check(idleAfterWalk.texture.name == type + "IdleSide" && (bool)poseType.GetProperty("FlipX", flags).GetValue(stoppedPose),
                     "online stopping replaces walk frame with mirrored idle pose");
             }
