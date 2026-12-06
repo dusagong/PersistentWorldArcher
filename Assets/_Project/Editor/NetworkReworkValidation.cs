@@ -132,6 +132,13 @@ namespace PersistentWorld.Editor
                 Sprite pose = view.Visual(1).sprite;
                 view.Apply(frame);
                 Check(ReferenceEquals(pose, view.Visual(1).sprite), "snapshots do not reset locally animated hit-freeze pose");
+                var departed = Fixture(10.05, 0); departed.players = Array.Empty<PlayerFrame>(); departed.lines = Array.Empty<LineFrame>();
+                view.Apply(departed);
+                Check(view.Visual(1) != null && view.Visual(1).enabled, "animation departure waits for render interpolation clock");
+                typeof(NetworkGameView).GetField("clockOffset", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(view, 11 - Time.unscaledTimeAsDouble);
+                view.Animate(1);
+                Check(view.Visual(1) == null, "finished animation retires when render clock reaches departure");
                 var shadow = PersistentWorld.World.ActorShadow.Attach(root.transform, .6f, .2f, false);
                 shadow.Lift = 2.5f; shadow.CapturePose();
                 Check((shadow.transform.position - root.transform.position - shadow.Offset).sqrMagnitude < .000001f, "shadow follow offset includes airborne lift");

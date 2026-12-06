@@ -10,14 +10,21 @@ namespace PersistentWorld.Networking
     {
         public static AnimationFrame Capture(SpriteRenderer renderer)
         {
-            if (renderer.TryGetComponent(out ClassSheetEffect sheet)) return sheet.NetworkClip;
-            if (renderer.TryGetComponent(out BasicAttackEffect bow)) return bow.NetworkClip;
-            if (renderer.TryGetComponent(out PowerShotEffect power)) return power.NetworkClip;
-            if (renderer.TryGetComponent(out SkillOneEffect volley)) return volley.NetworkClip;
-            if (renderer.TryGetComponent(out ArrowRainEffect rain)) return rain.NetworkClip;
-            if (renderer.TryGetComponent(out MonsterSpriteAnimator monster)) return monster.NetworkClip;
-            if (renderer.TryGetComponent(out BossSpriteAnimator boss)) return boss.NetworkClip;
-            return null;
+            AnimationFrame clip = null;
+            if (renderer.TryGetComponent(out ClassSheetEffect sheet)) clip = sheet.NetworkClip;
+            else if (renderer.TryGetComponent(out BasicAttackEffect bow)) clip = bow.NetworkClip;
+            else if (renderer.TryGetComponent(out PowerShotEffect power)) clip = power.NetworkClip;
+            else if (renderer.TryGetComponent(out SkillOneEffect volley)) clip = volley.NetworkClip;
+            else if (renderer.TryGetComponent(out ArrowRainEffect rain)) clip = rain.NetworkClip;
+            else if (renderer.TryGetComponent(out MonsterSpriteAnimator monster)) clip = monster.NetworkClip;
+            else if (renderer.TryGetComponent(out BossSpriteAnimator boss)) clip = boss.NetworkClip;
+            // Combat effects/boss clips use scaled game time; snapshots/render interpolation use
+            // unscaled time. A startup stall or maximumDeltaTime clamp separates those clocks.
+            // Preserve the current clip age on the snapshot clock instead of jumping to its end.
+            // Monster descriptors already use unscaled time and must not be converted twice.
+            if (clip != null && clip.kind != 7 && (clip.kind != 8 || clip.start > 0))
+                clip.start += Time.unscaledTimeAsDouble - Time.timeAsDouble;
+            return clip;
         }
         public static Sprite Sample(AnimationFrame clip, double now, ref bool flip)
         {

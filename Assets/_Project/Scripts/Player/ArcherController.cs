@@ -116,7 +116,7 @@ namespace PersistentWorld.Player
         }
         private void OnDisable()
         {
-            if (skills != null) skills.Cancel();
+            if (skills != null) skills.Cancel(true);
             StopAllCoroutines(); isDashing = false;
             if (body != null) body.linearVelocity = Vector2.zero;
         }

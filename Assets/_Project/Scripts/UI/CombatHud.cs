@@ -238,7 +238,7 @@ namespace PersistentWorld.UI
             slots[3].SetEffect(effectRemaining, effectDuration);
             string description = type == CharacterClass.Warrior ? "전방 탄환을 1.2초간 반사합니다." :
                 type == CharacterClass.Healer ? "가까운 사망 아군을 부활시킵니다." : "5초간 기본 화살을 두 발씩 발사합니다.";
-            slots[3].Details = description + $"\n쿨타임 {(duration > 0 ? duration : type == CharacterClass.Healer ? 180 : type == CharacterClass.Warrior ? 4 : 10):0.#}초 · MP {PrototypeManaBalance.SpecialCost(type)}";
+            slots[3].Details = description + $"\n쿨타임 {(duration > 0 ? duration : type == CharacterClass.Healer ? PlayerSkills.HealerReviveCooldown : type == CharacterClass.Warrior ? 4 : 10):0.#}초 · MP {PrototypeManaBalance.SpecialCost(type)}";
         }
 
         private void UpdateSkillTooltip(Vector2 position)

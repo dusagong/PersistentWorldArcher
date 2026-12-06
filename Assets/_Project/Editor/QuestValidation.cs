@@ -28,6 +28,9 @@ namespace PersistentWorld.Editor
         public static void Run()
         {
             checks = 0;
+            Check(!string.IsNullOrWhiteSpace(QuestUiLayout.DialogueText("NPC_ROOT")), "first NPC interaction always has greeting text");
+            Check(!string.IsNullOrWhiteSpace(QuestUiLayout.DialogueText("missing-node")), "unknown dialogue never produces an empty panel");
+            Check(QuestUiLayout.VisibleCharacters("첫 대화", false, 0, 0) == 1, "first dialogue render and invalid speed never hide all text");
             var marker = new Rect(100, 100, 72, 60);
             Check(!QuestUiLayout.MarkerVisible(marker, new Rect(110, 90, 300, 156), false), "tracker hides overlapping world marker");
             Check(QuestUiLayout.MarkerVisible(marker, new Rect(500, 90, 300, 156), false), "uncovered world marker visible");

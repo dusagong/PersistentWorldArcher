@@ -134,6 +134,7 @@ namespace PersistentWorld.Networking
             Health.DamageApplied += RecordHit;
             Application.runInBackground = true;
             bool server = NetworkSandbox.HasArgument("-pwa-server");
+            if (server && NetworkSandbox.HasArgument("-pwa-skill-visibility-validation")) gameObject.AddComponent<SkillVisibilityProbe>();
             if (server && NetworkSandbox.HasArgument("-pwa-projectile-input-validation")) gameObject.AddComponent<ProjectileInputProbe>();
 #if UNITY_SERVER && !UNITY_EDITOR
             server = true;
