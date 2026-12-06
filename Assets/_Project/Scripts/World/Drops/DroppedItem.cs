@@ -78,7 +78,8 @@ namespace PersistentWorld.World
                 iconObject.transform.localScale = Vector3.one * IconSize * .7f;
             }
 
-            if (quantity > 1)
+            // 개수 글자(TextMesh)는 클라이언트에 보내지 않는다. 서버에서 만들면 첫 드롭 때 폰트를 굽느라 서버 전체가 멈췄다.
+            if (quantity > 1 && !PersistentWorld.Networking.NetworkVisualRegistry.Active)
             {
                 GameObject countObject = new GameObject("Count");
                 countObject.transform.SetParent(obj.transform, false);

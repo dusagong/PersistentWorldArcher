@@ -16,6 +16,22 @@ namespace PersistentWorld.World
         private Vector3 drift;
         private float age;
 
+        // 글자(TextMesh)를 처음 만들 때 폰트를 굽느라 0.1~2초 멈춘다 (처음 몬스터를 때리거나 잡을 때 렉).
+        // 맵을 불러오는 동안 데미지 숫자·HP·보스 경고에 쓰는 글자를 미리 한 번 구워 둔다.
+        public static void PrewarmFont()
+        {
+            if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) return;
+            const string digits = "0123456789+-x/ ";
+            font.RequestCharactersInTexture(digits, 64, FontStyle.Bold);
+            font.RequestCharactersInTexture(digits, 48, FontStyle.Bold);
+            font.RequestCharactersInTexture(digits + "즉사기초십자가마법진위로피하세요!조각상을모두부수", 64, FontStyle.Bold);
+            // TextMesh는 붙는 순간 기본 글꼴로도 한 번 굽는다. 그것도 미리 해 둔다.
+            GameObject probe = new GameObject("Font Prewarm");
+            probe.AddComponent<TextMesh>().text = digits;
+            Destroy(probe);
+        }
+
         public static DamageNumber Spawn(Vector3 position, string value, Color color)
         {
             // 온라인 서버는 그리지 않는다. 데미지 숫자는 클라이언트가 피격 소식으로 직접 띄운다.

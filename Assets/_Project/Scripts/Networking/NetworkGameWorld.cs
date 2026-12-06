@@ -141,6 +141,7 @@ namespace PersistentWorld.Networking
             server = true;
 #endif
             NetworkVisualRegistry.Begin(server);
+            DamageNumber.PrewarmFont();
             headlessLoadClient = !server && Application.isBatchMode && NetworkSandbox.HasArgument("-pwa-load-client") &&
                 SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
             if ((server || headlessLoadClient) && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
