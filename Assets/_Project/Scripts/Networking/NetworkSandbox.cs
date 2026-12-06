@@ -354,9 +354,8 @@ namespace PersistentWorld.Networking
                     {
                         GUILayout.BeginVertical(connectionTheme.Card, GUILayout.Width((bounds.width - 72) / 3));
                         GUILayout.Label(PersistentWorld.Player.SkillCatalog.ClassName(type), connectionTheme.Center);
-                        Texture2D portrait = Resources.Load<Texture2D>("Characters/" + type + "InventoryIdle");
                         Rect picture = GUILayoutUtility.GetRect(1, 186, GUILayout.ExpandWidth(true));
-                        if (portrait != null) GUI.DrawTexture(picture, portrait, ScaleMode.ScaleToFit, true);
+                        PersistentWorld.Player.SteamCharacterArt.DrawPreview(picture, type);
                         GUI.enabled = !connecting && !manager.ShutdownInProgress;
                         if (RpgGuiJuice.Button(picture, GUIContent.none, GUIStyle.none) || RpgGuiJuice.LayoutButton("선택 · 시작", GUILayout.Height(38)))
                         { selectedClass = (int)type; selectClass = false; Connect(endpoint.Trim(), password); }

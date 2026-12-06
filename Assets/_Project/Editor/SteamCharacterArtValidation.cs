@@ -48,6 +48,22 @@ namespace PersistentWorld.Editor
                 observe.Invoke(pose, new object[] { after, Vector2.left, 0, 1.1f });
                 var online = (Sprite)sample.Invoke(pose, new object[] { 1.1f, null });
                 Check(online.texture.name == type + "Side" && (bool)poseType.GetProperty("FlipX", flags).GetValue(pose), "online left walk uses same art and mirror");
+                PlayerFrame attacking = new PlayerFrame { character = (int)type, hp = 100, position = Vector2.right, attacks = 1 };
+                observe.Invoke(pose, new object[] { attacking, Vector2.up, 0, 2f });
+                foreach (float now in new[] { 2.01f, 2.09f })
+                {
+                    var runningAttack = (Sprite)sample.Invoke(pose, new object[] { now, null });
+                    Check(runningAttack == SteamCharacterArt.Frame(type, CharacterMotion.Walk, 3, now),
+                        "moving basic attack keeps advancing run frames and movement facing");
+                }
+                var predicted = (Sprite)sample.Invoke(pose, new object[] { 2.09f, (Vector2?)Vector2.left });
+                Check(predicted.texture.name == type + "Side" && (bool)poseType.GetProperty("FlipX", flags).GetValue(pose),
+                    "local predicted movement keeps run direction during attack");
+                var stoppedAttack = (Sprite)sample.Invoke(pose, new object[] { 2.09f, (Vector2?)Vector2.zero });
+                Check(stoppedAttack == SteamCharacterArt.Frame(type, CharacterMotion.BasicAttack, 2, .09f),
+                    "stationary attack retains attack facing and pose");
+                Check(Mathf.Abs(SteamCharacterArt.Frames(type + "Front")[0].bounds.size.y - 1.08f) < .001f,
+                    "player height reduced ten percent");
             }
             Sprite[] guide = SteamCharacterArt.Frames("GuideIdle");
             Check(guide != null && guide.Length == 28, "guide entire 28-frame sequence");
