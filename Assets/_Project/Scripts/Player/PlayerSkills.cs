@@ -37,6 +37,8 @@ namespace PersistentWorld.Player
         private Vector2 target;
         private Vector2 heldAim;
         private float attackReadyAt;
+        private struct PendingArrow { public float at; public Vector2 direction; }
+        private readonly List<PendingArrow> pendingArrows = new List<PendingArrow>();
         private float specialEndsAt;
         private int combo;
         private float comboEndsAt;
@@ -75,10 +77,11 @@ namespace PersistentWorld.Player
         private void OnDestroy() { if (loadout != null) loadout.Changed -= OnLoadoutChanged; }
         internal void ResetPractice()
         {
+            pendingArrows.Clear();
             Cancel(); Ready.Clear(); HudCooldownDurations.Clear();
             attackReadyAt = specialEndsAt = comboEndsAt = 0; combo = 0;
         }
-        private void OnDisable() => Cancel();
+        private void OnDisable() { pendingArrows.Clear(); Cancel(); }
         private string Key(SkillId id) => loadout.Class + ":" + id;
         public float Cooldown(SkillId id) => Ready.TryGetValue(Key(id), out float ready) ? Mathf.Max(0, ready - Time.time) : 0;
         private void SetCooldown(SkillId id, float seconds)
@@ -92,6 +95,7 @@ namespace PersistentWorld.Player
             (GetComponent<CombatStatus>()?.OutgoingMultiplier ?? 1) * (loadout.Class == CharacterClass.Warrior ? 1.5f : 1f));
         private void OnLoadoutChanged()
         {
+            pendingArrows.Clear();
             if (combo > 0)
             {
                 string key = previousClass + ":" + SkillId.ComboSlash;
@@ -104,7 +108,17 @@ namespace PersistentWorld.Player
 
         private void Update()
         {
-            if (health.IsDead) { Cancel(); return; }
+            if (health.IsDead) { pendingArrows.Clear(); Cancel(); return; }
+            // Accepted basic shots survive movement, dodge and UI/skill cancellation.
+            // Death, disabling, loadout changes and losing the weapon still invalidate them.
+            if (!controller.HasWeapon) pendingArrows.Clear();
+            for (int i = 0; i < pendingArrows.Count;)
+            {
+                PendingArrow shot = pendingArrows[i];
+                if (Time.time < shot.at) { i++; continue; }
+                pendingArrows.RemoveAt(i);
+                SpawnBasicArrow(shot.direction);
+            }
             if (combo > 0 && Time.time >= comboEndsAt) { combo = 0; SetCooldown(SkillId.ComboSlash, 6); }
             if (held == SkillId.Snipe || held == SkillId.Excalibur)
             {
@@ -306,20 +320,12 @@ namespace PersistentWorld.Player
             {
                 attackReadyAt = Time.time + (SpecialActive ? .27f : .45f);
                 BasicAttackEffect.PlayCast(transform, direction);
-                StartCoroutine(BasicArrows(direction, SpecialActive));
+                float releaseAt = Time.time + BasicAttackEffect.ReleaseDelay;
+                pendingArrows.Add(new PendingArrow { at = releaseAt, direction = direction });
+                if (SpecialActive) pendingArrows.Add(new PendingArrow { at = releaseAt + .08f, direction = direction });
             }
             RecordVisual(CharacterMotion.BasicAttack);
             return true;
-        }
-
-        private IEnumerator BasicArrows(Vector2 direction, bool doubled)
-        {
-            yield return new WaitForSeconds(BasicAttackEffect.ReleaseDelay);
-            if (health.IsDead || !controller.HasWeapon || ItemWindows.BlocksGameplay) yield break;
-            SpawnBasicArrow(direction);
-            if (!doubled) yield break;
-            yield return new WaitForSeconds(.08f);
-            if (!health.IsDead && controller.HasWeapon && !ItemWindows.BlocksGameplay) SpawnBasicArrow(direction);
         }
 
         private void SpawnBasicArrow(Vector2 direction)
@@ -429,6 +435,7 @@ namespace PersistentWorld.Player
 
         public void OnDeath()
         {
+            pendingArrows.Clear();
             if (combo > 0) SetCooldown(SkillId.ComboSlash, 6);
             Cancel(); specialEndsAt = 0; SpecialActiveDuration = 0; combo = 0;
         }

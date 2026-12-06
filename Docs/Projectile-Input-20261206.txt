@@ -1,0 +1,30 @@
+궁수 평타 후 다른 입력 시 화살 소실 조사 — 2026-12-06
+
+재현 전 main: fa8fbcf (프로토콜 14)
+확인한 원인: 평타 수락 후 0.18초의 활 모션 대기 중 회피하면
+PlayerSkills.Cancel → StopAllCoroutines가 BasicArrows를 중단한다.
+따라서 평타 쿨타임은 이미 시작됐지만 실제 화살이 생성되지 않았다.
+이미 발사된 화살은 이동/회피/스킬/메뉴 입력 뒤에도 비행하고 서버 프레임에 포함됐다.
+사용자가 말한 이미 비행 중인 화살의 삭제는 이번 조건에서는 재현되지 않았다.
+
+수정: 확정된 평타의 발사 예약을 일반 스킬 취소 코루틴과 분리.
+공격 시 조준 방향, 0.18초 발사 준비, 버프 시 0.08초 추가 발사 간격 유지.
+이동/회피/다른 스킬/메뉴 열기로 확정된 평타 예약을 지우지 않는다.
+사망/비활성화/장착 스킬·직업 변경/무기 상실/연습 초기화 시 예약 취소.
+이미 날아간 화살의 충돌 및 기존 수명은 변경하지 않았다.
+
+실행 파일 회귀 검사:
+Deploy/Test-ProjectileInput.ps1 -Client <새 빌드 PwaCoop.exe>
+테스트 전용 로컬 서버와 데모 클라이언트를 실행하고 실제 서버 Input/Command 및
+발사체 객체·이동량·네트워크 Capture 프레임의 표시 ID를 검사한다.
+운영 저장소와 분리된 임시 계정 디렉터리/무작위 참가 코드를 사용한다.
+이 검사는 화면을 보며 키보드로 플레이하는 수동 테스트는 아니다.
+
+Before: Library/Validation/Projectile-Before-20261206-* / server.log
+  발사 후 이동/회피/스킬/메뉴 비행 유지 통과.
+  공격 0.05초 뒤 회피 → accepted attack still releases after early dodge 실패.
+After: Library/Validation/Projectile-After-20261206-105619/server.log
+  PWA_PROJECTILE_INPUT_OK checks=32
+  발사 전/후 이동·회피·스킬·메뉴, 일석이조 두 발, 사망 시 취소 통과.
+
+네트워크 데이터 형식은 프로토콜 14 그대로이며 기존 참가 코드·저장 데이터 유지.
