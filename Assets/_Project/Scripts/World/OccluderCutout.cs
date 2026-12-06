@@ -283,6 +283,8 @@ namespace PersistentWorld.World
                 // 캐릭터·NPC(마을 안내인·대장장이 등)는 몸(Health)은 없어도 사람이라 뚫지 않는다
                 if (sorter.GetComponentInParent<NpcDialogue>() != null || sorter.GetComponentInParent<BlacksmithNpc>() != null) continue;
                 if (sorter.GetComponentInParent<PersistentWorld.Player.ArcherController>() != null || sorter.GetComponentInParent<TrainingCompanion>() != null) continue;
+                // 포탈은 길잡이라 캐릭터가 가까이 가도 뚫지 않고 그대로 보인다
+                if (sorter.GetComponentInParent<ScenePortal>() != null) continue;
                 foreach (SpriteRenderer renderer in sorter.GetComponentsInChildren<SpriteRenderer>(true))
                 {
                     if (renderer.sprite == null) { scanned.Remove(sorter); continue; } // 그림이 나중에 들어오면 다음에 다시 본다
