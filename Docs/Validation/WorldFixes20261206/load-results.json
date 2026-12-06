@@ -46,5 +46,11 @@
     "town": 100
   },
   "hundredPlayerTest": "NOT RUN: capacity configuration and boundary logic verified; 100 simultaneous real clients and sustained performance not verified",
-  "limits": "Short preliminary measurements, not a production capacity guarantee. CPU figures are process CPU-seconds / wall-seconds (vCPU cores), not whole-machine percentage."
+  "limits": "Short preliminary measurements, not a production capacity guarantee. CPU figures are process CPU-seconds / wall-seconds (vCPU cores), not whole-machine percentage.",
+  "sixteenPlayerAttempt": {
+    "completed": false,
+    "cause": "Load generator free RAM dropped below 2 GB during client startup; harness stopped only its own processes",
+    "serverCapacityConclusion": "Inconclusive; not a measured 16-player server failure",
+    "logs": "Library/Validation/Load-Idle-16-20261206-200021"
+  }
 }

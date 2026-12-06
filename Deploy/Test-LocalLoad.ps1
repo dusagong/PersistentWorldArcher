@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$Client,
     [ValidateRange(1,100)][int]$Players = 4,
     [ValidateSet('Idle','Combat')][string]$Mode = 'Idle',
-    [ValidateRange(30,300)][int]$Seconds = 30
+    [ValidateRange(30,300)][int]$Seconds = 30,
+    [ValidateRange(128,4096)][int]$ClientBudgetMB = 1200
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -10,7 +11,12 @@ $binary = (Resolve-Path -LiteralPath $Client).Path
 $logs = Join-Path $repo ('Library/Validation/Load-' + $Mode + '-' + $Players + '-' + (Get-Date -Format yyyyMMdd-HHmmss))
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
 $freeMB = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024
-if ($freeMB -lt ($Players * 350 + 3072)) { throw "Not enough load-generator RAM for $Players real Unity clients. Available MB: $([int]$freeMB). No clients launched." }
+if ($freeMB -lt ($Players * $ClientBudgetMB + 3072)) {
+    $failure = "Not enough load-generator RAM for $Players real Unity clients. Available MB: $([int]$freeMB). No clients launched."
+    [ordered]@{passed=$false;mode=$Mode;requestedPlayers=$Players;phase='generator-preflight';failure=$failure;clientBudgetMB=$ClientBudgetMB;availableMB=$freeMB;serverCapacityResult='not measured'} |
+        ConvertTo-Json | Set-Content (Join-Path $logs 'result.json') -Encoding utf8
+    throw $failure
+}
 function FreePort {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
     $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop(); return $port

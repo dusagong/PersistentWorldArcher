@@ -21,3 +21,5 @@ Repeat local load (from repository root)
 ./Deploy/Test-LocalLoad.ps1 -Client Builds/Release-20261206-world-fixes/CooperativeWindows/PwaCoop.exe -Players 8 -Mode Idle -Seconds 30
 ./Deploy/Test-LocalLoad.ps1 -Client Builds/Release-20261206-world-fixes/CooperativeWindows/PwaCoop.exe -Players 8 -Mode Combat -Seconds 60
 The launcher targets loopback only, isolates demo data, rejects low available generator RAM, and stops only processes it starts. Increase Players gradually on an adequately sized generator machine.
+
+16-player attempt: generator free-RAM guard stopped client startup below 2 GB. This is an incomplete generator run, not a failed 16-player server capacity result. Future preflight budgets 1200 MB per real client by default (configurable ClientBudgetMB).
