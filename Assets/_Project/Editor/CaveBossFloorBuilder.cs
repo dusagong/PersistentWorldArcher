@@ -86,12 +86,30 @@ namespace PersistentWorld.Editor
             o.AddComponent<CombatStatus>().Immovable = true;
             var body = o.AddComponent<Rigidbody2D>(); body.bodyType = RigidbodyType2D.Kinematic;
             body.gravityScale = 0; body.constraints = RigidbodyConstraints2D.FreezeRotation;
-            o.AddComponent<CircleCollider2D>().radius = .7f;
+            ApplyHitbox(o);
             o.AddComponent<AbyssBossAnimator>();
             var controller = o.AddComponent<AbyssBossController>();
             var gate = o.AddComponent<ServerWorldEntity>(); gate.area = GameArea.CaveFloor3;
             gate.serverBehaviours = o.GetComponents<MonoBehaviour>().Where(b => b != gate).ToArray();
             return controller;
+        }
+
+        // 몸 막기와 맞는 판정을 나눈다.
+        // - 발밑 원(단단함): 플레이어가 보스 발을 뚫고 지나가지 못하게만 막는다. 상체 뒤로는 걸어 지나갈 수 있다.
+        // - 몸통 캡슐(트리거): 그림의 상체까지 덮어 화살·스킬이 머리와 몸통에도 맞는다 (판정 검사는 트리거도 맞힌다).
+        // 여러 번 불러도 원 하나·캡슐 하나만 남는다.
+        public static void ApplyHitbox(GameObject boss)
+        {
+            CircleCollider2D[] circles = boss.GetComponents<CircleCollider2D>();
+            for (int i = 1; i < circles.Length; i++) Object.DestroyImmediate(circles[i], true);
+            CircleCollider2D feet = circles.Length > 0 ? circles[0] : boss.AddComponent<CircleCollider2D>();
+            feet.isTrigger = false; feet.offset = Vector2.zero; feet.radius = .7f;
+
+            CapsuleCollider2D[] capsules = boss.GetComponents<CapsuleCollider2D>();
+            for (int i = 1; i < capsules.Length; i++) Object.DestroyImmediate(capsules[i], true);
+            CapsuleCollider2D hurtbox = capsules.Length > 0 ? capsules[0] : boss.AddComponent<CapsuleCollider2D>();
+            hurtbox.isTrigger = true; hurtbox.direction = CapsuleDirection2D.Vertical;
+            hurtbox.offset = new Vector2(-.019f, 1.3957f); hurtbox.size = new Vector2(1.2586f, 2.9418f);
         }
 
         private static PolygonCollider2D CreateChamber(Transform parent)
