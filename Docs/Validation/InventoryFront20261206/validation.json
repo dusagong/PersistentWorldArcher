@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-06",
+  "change": "Inventory preview uses shared front idle art and refreshes with active class",
+  "build": "PWA_COOPERATIVE_BUILD_OK StandaloneWindows64",
+  "manual_review": {
+    "archer": "New short red-haired front sprite visible",
+    "healer": "New gold-haired front sprite visible after class switch",
+    "class_label": "Matched all three selected classes",
+    "mode": "Isolated local online demo, Windows GUI",
+    "warrior": "New dark-haired front sprite visible after class switch"
+  },
+  "package": "Release-20261206-inventory-front-checked",
+  "server_redeploy": "Not required: client UI only"
+}

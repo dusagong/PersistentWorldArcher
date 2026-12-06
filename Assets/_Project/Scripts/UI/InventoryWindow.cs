@@ -206,8 +206,6 @@ namespace PersistentWorld.UI
             screen.RemoveFromClassList("hidden");
             menu.AddToClassList("hidden");
             panel.RemoveFromClassList("hidden");
-            screen.Q<Label>("class-label").text = ClassName(Profile.Class) + " · 장착 장비";
-            preview.sprite = Resources.Load<Sprite>("Characters/" + ItemSession.ToCharacterClass(Profile.Class) + "InventoryIdle");
             message.text = "아이템을 선택하면 아래에서 정보를 확인할 수 있습니다.";
             Refresh();
             UiJuice.PopIn(screen.Q("inventory-panel"));
@@ -252,6 +250,8 @@ namespace PersistentWorld.UI
             CancelEquipmentDrag();
             dirty = false;
             var profile = Profile;
+            screen.Q<Label>("class-label").text = ClassName(profile.Class) + " · 장착 장비";
+            preview.sprite = FourDirectionCharacterArt.Frame(ItemSession.ToCharacterClass(profile.Class), CharacterMotion.Idle, 0, 0);
             var inventory = profile.Inventory;
             bool showingQuests = category == ItemCategory.Quest;
             bagScroll.EnableInClassList("hidden", showingQuests);
