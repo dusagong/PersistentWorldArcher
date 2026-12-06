@@ -6,7 +6,7 @@ namespace PersistentWorld.Networking
 {
  internal static class FrameBinarySchema
  {
-  public const string Signature = "05BBF012165D212C3C3635947CA9A26E27DD04C3CA33B7766003A52DB8CB3D39";
+  public const string Signature = "311B75CFDF850F7E9EA9823D36084C3636C286259F8461B99078A670B999E0D7";
   internal static int Count(BinaryReader r) { int n=r.ReadInt32(); if(n < -1 || n > 4096) throw new InvalidDataException("Invalid frame array length."); return n; }
   public static void Write(BinaryWriter w, string v) { w.Write(v != null); if(v != null) w.Write(v); }
   public static string ReadString(BinaryReader r) => r.ReadBoolean() ? r.ReadString() : null;
@@ -296,6 +296,9 @@ namespace PersistentWorld.Networking
    w.Write(v.id);
    w.Write(v.leader);
    w.Write(v.maximum);
+   w.Write(v.moveSpeed);
+   w.Write(v.movementAt);
+   w.Write(v.movementBlocked);
    w.Write(v.mp);
    Write(w, v.name);
    w.Write(v.party);
@@ -331,6 +334,9 @@ namespace PersistentWorld.Networking
    v.id = r.ReadUInt64();
    v.leader = r.ReadBoolean();
    v.maximum = r.ReadInt32();
+   v.moveSpeed = r.ReadSingle();
+   v.movementAt = r.ReadDouble();
+   v.movementBlocked = r.ReadBoolean();
    v.mp = r.ReadSingle();
    v.name = ReadString(r);
    v.party = r.ReadInt32();

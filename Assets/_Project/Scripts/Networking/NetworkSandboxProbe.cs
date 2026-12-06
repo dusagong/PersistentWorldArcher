@@ -62,6 +62,9 @@ namespace PersistentWorld.Networking
             NetworkSandboxPlayer[] players = FindObjectsByType<NetworkSandboxPlayer>(FindObjectsSortMode.None);
             if (players.Length >= 2 && sandbox.Manager.IsConnectedClient)
             {
+                // A stationary review player may already be online. Track peers that join after pairing too.
+                foreach (NetworkSandboxPlayer player in players)
+                    if (!initial.ContainsKey(player.OwnerClientId)) initial[player.OwnerClientId] = player.Position.Value;
                 if (pairedAt < 0)
                 {
                     pairedAt = Time.realtimeSinceStartup;

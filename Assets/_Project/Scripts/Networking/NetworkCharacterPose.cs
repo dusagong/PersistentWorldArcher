@@ -43,14 +43,15 @@ namespace PersistentWorld.Networking
         private void Play(CharacterMotion motion, float now)
         { action = motion; actionAt = now; actionAim = aim; }
 
-        internal Sprite Sprite(float now)
+        internal Sprite Sprite(float now, Vector2? localMovement = null)
         {
             if (current == null || current.hp <= 0) return null;
-            bool moving = movement.sqrMagnitude > .0001f;
+            Vector2 visibleMovement = current.dodging ? movement : localMovement ?? movement;
+            bool moving = visibleMovement.sqrMagnitude > .0001f;
             CharacterMotion motion = moving ? CharacterMotion.Walk : CharacterMotion.Idle;
             float elapsed = now;
             bool holding = false;
-            if (moving) facing = FourDirectionCharacterArt.Face(movement.normalized, facing);
+            if (moving) facing = FourDirectionCharacterArt.Face(visibleMovement.normalized, facing);
             if (current.held != (int)SkillId.None)
             {
                 motion = moving && current.held == (int)SkillId.ArrowRain ? CharacterMotion.Walk
@@ -67,7 +68,7 @@ namespace PersistentWorld.Networking
             if (current.dodging)
             {
                 motion = CharacterMotion.Dodge; elapsed = now - dodgeAt; holding = false;
-                facing = FourDirectionCharacterArt.Face(moving ? movement.normalized : aim, facing);
+                facing = FourDirectionCharacterArt.Face(moving ? visibleMovement.normalized : aim, facing);
             }
             FlipX = SteamCharacterArt.Flip(character, motion, facing);
             return FourDirectionCharacterArt.Frame(character, motion, facing, elapsed, holding);

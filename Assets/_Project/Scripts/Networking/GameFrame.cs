@@ -13,6 +13,9 @@ namespace PersistentWorld.Networking
         public float[] cooldownDurations;
         public bool[] activeSkills;
         public Vector2 position; public bool leader;
+        public double movementAt;
+        public float moveSpeed;
+        public bool movementBlocked;
         public Vector2 aim;
         public int visual;
         public int attacks;

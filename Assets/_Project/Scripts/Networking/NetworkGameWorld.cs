@@ -146,8 +146,11 @@ namespace PersistentWorld.Networking
             {
                 foreach (SpriteRenderer sprite in map.GetComponentsInChildren<SpriteRenderer>(true))
                     if (sprite.GetComponentInParent<ServerWorldEntity>() == null) scenery.Add(sprite);
-                foreach (Collider2D collider in map.GetComponentsInChildren<Collider2D>(true)) collider.enabled = server && collider.enabled;
-                foreach (Rigidbody2D body in map.GetComponentsInChildren<Rigidbody2D>(true)) if (!server) body.simulated = false;
+                foreach (Collider2D collider in map.GetComponentsInChildren<Collider2D>(true))
+                    collider.enabled = collider.enabled && (server || (collider.GetComponentInParent<WorldObstacle>() != null && collider.GetComponentInParent<ServerWorldEntity>() == null));
+                foreach (Rigidbody2D body in map.GetComponentsInChildren<Rigidbody2D>(true))
+                    if (!server) body.simulated = body.bodyType == RigidbodyType2D.Static &&
+                        body.GetComponentsInChildren<Collider2D>().Any(c => c.enabled && c.GetComponentInParent<WorldObstacle>() != null);
                 foreach (ServerWorldEntity entity in map.GetComponentsInChildren<ServerWorldEntity>(true))
                 {
                     entity.SetSimulation(false);
@@ -226,6 +229,7 @@ namespace PersistentWorld.Networking
         }
         public void Remove(ulong id)
         {
+            movementClocks.Remove(id);
             recipientAreas.Remove(id); personalState.Remove(id); personalSent.Remove(id); resyncRequests.Remove(id);
             ClearQuestClient(id);
             ClearPractice(id);
@@ -249,10 +253,11 @@ namespace PersistentWorld.Networking
             }
             return nearest;
         }
-        public void Input(ulong id, Vector2 movement, Vector2 aim, Vector2 target, int buttons)
+        public void Input(ulong id, Vector2 movement, Vector2 aim, Vector2 target, int buttons, double sentAt = 0)
         {
             if (!Actors.TryGetValue(id, out ArcherController actor)) return;
             if (!Finite(movement) || !Finite(aim) || !Finite(target)) return;
+            RecordMovementClock(id, sentAt);
             actor.SetExternalMovement(movement, aim);
             actor.Skills.UpdateTarget(target);
             if (actor.Health.IsDead) return;
@@ -534,7 +539,7 @@ namespace PersistentWorld.Networking
         {
             if (!manager.IsListening)
             {
-                Frame = null; personal = null; decoder.Reset();
+                Frame = null; personal = null; decoder.Reset(); localPrediction.Reset(); LocalMovement = Vector2.zero;
                 viewedArea = -1;
                 view?.Clear();
                 WolfPuppet.Remove();
@@ -688,6 +693,7 @@ namespace PersistentWorld.Networking
                 ArcherController actor = pair.Value; PartyMember member = Parties.Members[pair.Key];
                 return new PlayerFrame { id = pair.Key, name = member.Name, party = member.Party, area = (int)member.Area,
                     hp = actor.Health.Current, maximum = actor.Health.Maximum, mp = actor.Mana.Current,
+                    movementAt = AcknowledgedMovement(pair.Key), moveSpeed = actor.MovementSpeed, movementBlocked = actor.MovementBlocked,
                     character = (int)actor.Loadout.Class, slots = actor.Loadout.Slots.Select(s => (int)s).ToArray(),
                     cooldowns = actor.Loadout.Slots.Select(s => actor.Skills.Cooldown(s)).ToArray(), charge = actor.Skills.Charge,
                     held = (int)actor.Skills.HoldingSkill, special = actor.Skills.SpecialRemaining,
@@ -810,6 +816,7 @@ namespace PersistentWorld.Networking
                         PersistentWorld.World.BossIntro.Show(abyssInfo.DisplayName, abyssInfo.DisplayTitle, abyssInfo.Portrait);
                 }
                 view.Apply(Frame);
+                localPrediction.Observe(local.position, local.movementAt, local.moveSpeed, local.movementBlocked, local.area, Time.unscaledTimeAsDouble);
                 WolfPuppet.Sync(Frame, viewedArea == (int)GameArea.WolfArena, maps[(int)GameArea.WolfArena]);
                 AbyssBossPuppet.Sync(Frame, viewedArea == (int)GameArea.CaveFloor3);
                 PlayerFrame oldLocal = previous?.players?.FirstOrDefault(p => p.id == local.id);
@@ -872,7 +879,7 @@ namespace PersistentWorld.Networking
         {
             if (view == null || Local is not PlayerFrame local) return;
             float blend = 1 - Mathf.Exp(-20 * Time.unscaledDeltaTime);
-            view.Animate(blend);
+            view.Animate(blend, local.movementBlocked ? 0 : local.visual, PredictedLocalPosition(local), local.movementBlocked ? Vector2.zero : LocalMovement);
             WolfPuppet.Animate(view);
             AbyssBossPuppet.Animate(view);
             // 늑대 이펙트: 그림이 보간되어 그려지는 서버 시각(0.1초 전)에 이르면 재생한다 (너무 밀리면 바로)

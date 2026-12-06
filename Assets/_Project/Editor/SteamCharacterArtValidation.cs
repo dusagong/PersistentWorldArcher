@@ -46,7 +46,7 @@ namespace PersistentWorld.Editor
                 PlayerFrame after = new PlayerFrame { character = (int)type, hp = 100, position = Vector2.left * .1f };
                 observe.Invoke(pose, new object[] { before, Vector2.left, 0, 1f });
                 observe.Invoke(pose, new object[] { after, Vector2.left, 0, 1.1f });
-                var online = (Sprite)sample.Invoke(pose, new object[] { 1.1f });
+                var online = (Sprite)sample.Invoke(pose, new object[] { 1.1f, null });
                 Check(online.texture.name == type + "Side" && (bool)poseType.GetProperty("FlipX", flags).GetValue(pose), "online left walk uses same art and mirror");
             }
             Sprite[] guide = SteamCharacterArt.Frames("GuideIdle");

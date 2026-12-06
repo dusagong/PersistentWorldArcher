@@ -48,6 +48,8 @@ namespace PersistentWorld.Player
         public Vector2 AimDirection => aimDirection;
         public bool IsDashing => isDashing;
         public bool MenuOpen { get; private set; }
+        public bool MovementBlocked => health.IsDead || MenuOpen || skills.MovementLocked || isDashing || GetComponent<CombatStatus>().IsDisplaced;
+        public float MovementSpeed => (moveSpeed + EquipmentBonuses.MoveSpeed) * GetComponent<CombatStatus>().MovementMultiplier;
         public bool AcceptLocalInput { get; set; } = true;
         public void SetAim(Vector2 direction) { if (direction.sqrMagnitude > .001f) aimDirection = direction.normalized; }
         public string NearbyPrompt { get; private set; }

@@ -7,7 +7,7 @@ namespace PersistentWorld.Networking
     public sealed class NetworkSandboxPlayer : NetworkBehaviour
     {
         public NetworkVariable<Vector2> Position = new NetworkVariable<Vector2>();
-        private Vector2 input, pendingMovement;
+        private Vector2 input, lastSentMovement;
         private float receivedAt, nextSendAt;
         private int pending;
         public static NetworkSandboxPlayer LocalPlayer;
@@ -61,28 +61,36 @@ namespace PersistentWorld.Networking
             if (Input.GetKeyUp(KeyCode.E)) pending |= 128;
             if (Input.GetKeyUp(KeyCode.LeftShift)) pending |= 256;
             Vector2 value = blocked ? Vector2.zero : new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-            if (blocked) { pendingMovement = Vector2.zero; pending &= 64 | 128 | 256; }
-            else if (value != Vector2.zero) pendingMovement = value;
-            if (Time.unscaledTime < nextSendAt) return;
-            if (value == Vector2.zero) value = pendingMovement;
-            pendingMovement = Vector2.zero;
-            if (!pointerBlocked && Input.GetMouseButton(1)) pending |= 1;
+            // Preserve a short tap even when its key-up was processed in the same render frame.
+            if (!blocked && value == Vector2.zero && !Input.GetKey(KeyCode.W) && !Input.GetKey(KeyCode.A) &&
+                !Input.GetKey(KeyCode.S) && !Input.GetKey(KeyCode.D) && !Input.GetKey(KeyCode.UpArrow) &&
+                !Input.GetKey(KeyCode.DownArrow) && !Input.GetKey(KeyCode.LeftArrow) && !Input.GetKey(KeyCode.RightArrow))
+                value = new Vector2(
+                    (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow) ? 1 : 0),
+                    (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow) ? 1 : 0));
+            if (blocked) pending &= 64 | 128 | 256;
             if (Application.isBatchMode && NetworkSandbox.HasArgument("-pwa-probe") && !NetworkSandbox.HasArgument("-pwa-party-probe"))
                 value = NetworkSandbox.Argument("-pwa-test-move", "right") == "up" ? Vector2.up : Vector2.right;
             if (Application.isBatchMode && NetworkGameWorld.Instance != null &&
                 NetworkManager.TryGetComponent(out NetworkSandboxProbe probe) &&
                 probe.SoakInput(out var soakMove, out var soakAim, out var soakTarget, out int soakButtons))
             { value = soakMove; aim = soakAim; target = soakTarget; pending = soakButtons; }
-            SubmitInputRpc(value, aim, target, pending); pending = 0;
+            value = Vector2.ClampMagnitude(value, 1);
+            NetworkGameWorld.Instance?.SampleLocalMovement(value);
+            // Start, stop, reversal and action edges must not wait for the 20Hz heartbeat.
+            if (value == lastSentMovement && pending == 0 && Time.unscaledTime < nextSendAt) return;
+            if (!pointerBlocked && Input.GetMouseButton(1)) pending |= 1;
+            SubmitInputRpc(value, aim, target, pending, Time.unscaledTimeAsDouble); pending = 0;
+            lastSentMovement = value;
             nextSendAt = Time.unscaledTime + .05f;
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        public void SubmitInputRpc(Vector2 value, Vector2 aim, Vector2 target, int buttons)
+        public void SubmitInputRpc(Vector2 value, Vector2 aim, Vector2 target, int buttons, double sentAt = 0)
         {
             if (float.IsNaN(value.x) || float.IsNaN(value.y) || float.IsInfinity(value.x) || float.IsInfinity(value.y)) return;
             input = Vector2.ClampMagnitude(value, 1);
             receivedAt = Time.unscaledTime;
-            NetworkGameWorld.Instance?.Input(OwnerClientId, input, aim, target, buttons & 4095);
+            NetworkGameWorld.Instance?.Input(OwnerClientId, input, aim, target, buttons & 4095, sentAt);
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
         public void CommandRpc(byte command, ulong target, int first, int second)

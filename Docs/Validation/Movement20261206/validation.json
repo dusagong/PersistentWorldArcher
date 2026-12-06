@@ -1,0 +1,36 @@
+{
+  "protocol": 14,
+  "deploymentId": "906d93b0-717c-44bf-a44f-2f8bbbf8fff3",
+  "tests": {
+    "replication": 28,
+    "fourClientIntegration": 75,
+    "invalidCode": "rejected",
+    "quest": 131,
+    "partyModel": 43,
+    "remoteTwoClient": "passed",
+    "oldProtocol13": "rejected",
+    "characterArt": 306,
+    "movement": 16
+  },
+  "automatedResponse": [
+    {
+      "frameDelta": 0,
+      "applicationProcessingMs": 1.9,
+      "input": "right"
+    },
+    {
+      "frameDelta": 0,
+      "applicationProcessingMs": 1.89,
+      "input": "up"
+    }
+  ],
+  "measurementScope": "Scripted movement input sampling to local predicted position calculation in LateUpdate; applied to view in same frame. Excludes OS input wait, GPU/display and server combat latency.",
+  "manualKeyboard": "Pending user handling of Windows network security prompt",
+  "evidence": [
+    "Movement-ResponseBuildRelease.log",
+    "Party-20261206-095741",
+    "Movement-Remote-20261206-100547",
+    "Network-20261206-100621",
+    "Movement-Protocol13-Rejected.log"
+  ]
+}

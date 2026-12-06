@@ -50,7 +50,7 @@ namespace PersistentWorld.Networking
             !HasArgument("-pwa-probe");
         public string PlayerName(ulong id) => names.TryGetValue(id, out string value) ? value : "Player " + id;
         // The town assets change the shared render registry's texture indices.
-        public const int Protocol = 13; // Binary world deltas and separate private state; rebuild clients together.
+        public const int Protocol = 14; // Immediate local movement with server-confirmed input replay; rebuild both ends.
         private const int CooperativePacketQueueSize = 1024;
         [Serializable] private sealed class Ticket { public int protocol, selected; public string code, name, characterKey, mode, schema; }
 
