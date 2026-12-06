@@ -47,6 +47,13 @@ namespace PersistentWorld.Editor
             p.Observe(new Vector2(.2f, 0), 1.1, 4, false, 0, 1.1);
             Check(Near(p.Advance(1.1, 0), new Vector2(.4f, 0)), "small reconciliation preserves visual continuity");
             Check(p.Advance(1.12, .02f).x < .6f, "correction decays instead of persistent drift");
+            p = Fresh(); p.SetInput(1, Vector2.right); p.StartDash(1.1, Vector2.right * 12.5f, .16);
+            Check(Near(p.Advance(1.18, .016f), new Vector2(1.4f, 0)), "predicted dodge moves on screen before the server answers");
+            Check(Near(p.Advance(1.26, .016f), new Vector2(2.4f, 0)), "predicted dodge covers its full distance, then walking resumes");
+            p.Observe(new Vector2(1.4f, 0), 1.2, 4, true, true, 0, 1.4);
+            Check(!p.Locked && Mathf.Abs(p.Advance(1.4, 0).x - 2.4f) < .01f, "server-confirmed predicted dodge is not treated as a lock or snapped back");
+            p = Fresh(); p.Observe(Vector2.zero, 1.1, 4, true, true, 0, 1.1);
+            Check(p.Locked, "an unpredicted server dodge still uses the server position");
             var wall = new GameObject("Prediction wall validation");
             try
             {

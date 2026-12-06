@@ -32,6 +32,7 @@ namespace PersistentWorld.World
             public float Fade;      // 내 캐릭터 주변 뚫림 정도
             public bool Swapped;    // 지금 컷아웃 재질인지
             public bool HidesOther; // 이번 프레임에 다른 캐릭터를 가리는지
+            public bool InView;     // 이번 프레임에 화면 안인지
         }
 
         private struct Body
@@ -43,6 +44,7 @@ namespace PersistentWorld.World
         private readonly List<Target> candidates = new List<Target>();
         private readonly List<Target> visible = new List<Target>();
         private readonly HashSet<SpriteRenderer> known = new HashSet<SpriteRenderer>();
+        private readonly HashSet<WorldDepthSort> scanned = new HashSet<WorldDepthSort>();
         private readonly List<Body> bodies = new List<Body>();
         private readonly Dictionary<SpriteRenderer, SpriteRenderer> silhouettes = new Dictionary<SpriteRenderer, SpriteRenderer>();
         private readonly HashSet<SpriteRenderer> shownThisFrame = new HashSet<SpriteRenderer>();
@@ -88,8 +90,9 @@ namespace PersistentWorld.World
             foreach (Target t in candidates)
             {
                 t.HidesOther = false;
+                t.InView = false;
                 if (t.Renderer == null || !t.Renderer.enabled || !t.Renderer.gameObject.activeInHierarchy) continue;
-                if (cam == null || t.Renderer.bounds.Intersects(view)) visible.Add(t);
+                if (cam == null || t.Renderer.bounds.Intersects(view)) { t.InView = true; visible.Add(t); }
             }
 
             // 다른 캐릭터: 앞에 있는 가리개와 겹치면 실루엣
@@ -117,6 +120,7 @@ namespace PersistentWorld.World
             foreach (Target t in candidates)
             {
                 if (t.Renderer == null) continue;
+                if (!t.Swapped && !t.InView) continue; // 화면 밖 가리개는 나를 가릴 수 없다
                 bool alive = t.Renderer.enabled && t.Renderer.gameObject.activeInHierarchy;
                 bool coversMe = hasFocus && alive && Occludes(t.Renderer, center, playerOrder);
                 if (!t.Swapped && !coversMe && !t.HidesOther) continue; // 대부분은 여기서 끝
@@ -270,15 +274,19 @@ namespace PersistentWorld.World
         {
             candidates.RemoveAll(t => t.Renderer == null);
             known.RemoveWhere(r => r == null);
+            scanned.RemoveWhere(s => s == null);
             foreach (WorldDepthSort sorter in FindObjectsByType<WorldDepthSort>(FindObjectsSortMode.None))
             {
+                // 이미 본 배경은 건너뛴다: 매번 1,500여 개의 부모·자식 검사를 다시 하던 것이 2초마다 끊김을 만들었다
+                if (!scanned.Add(sorter)) continue;
                 if (sorter.GetComponentInParent<Health>() != null) continue;
                 // 캐릭터·NPC(마을 안내인·대장장이 등)는 몸(Health)은 없어도 사람이라 뚫지 않는다
                 if (sorter.GetComponentInParent<NpcDialogue>() != null || sorter.GetComponentInParent<BlacksmithNpc>() != null) continue;
                 if (sorter.GetComponentInParent<PersistentWorld.Player.ArcherController>() != null || sorter.GetComponentInParent<TrainingCompanion>() != null) continue;
                 foreach (SpriteRenderer renderer in sorter.GetComponentsInChildren<SpriteRenderer>(true))
                 {
-                    if (known.Contains(renderer) || renderer.sprite == null) continue;
+                    if (renderer.sprite == null) { scanned.Remove(sorter); continue; } // 그림이 나중에 들어오면 다음에 다시 본다
+                    if (known.Contains(renderer)) continue;
                     known.Add(renderer);
                     if (renderer.bounds.size.y < MinHeight) continue;
                     if (renderer.sharedMaterial == null || renderer.sharedMaterial.shader == null || renderer.sharedMaterial.shader.name != "Sprites/Default") continue;

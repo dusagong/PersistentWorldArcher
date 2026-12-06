@@ -261,6 +261,17 @@ namespace PersistentWorld.World
             health = GetComponent<Health>();
             bodyCollider = GetComponent<Collider2D>();
             art = GetComponent<BossSpriteAnimator>();
+            soloHealth = health != null ? health.Maximum : 1;
+            soloStatueHealth = statueHealth;
+        }
+
+        // 보스방 입장 인원에 맞춰 체력과 2페이즈 조각상 체력을 늘린다. 씬에 적힌 값이 1인 기준이다.
+        private int soloHealth, soloStatueHealth;
+        public void ScaleForParty(int partySize)
+        {
+            if (health == null) return;
+            health.SetMaximum(BossPartyScaling.Scale(soloHealth, partySize));
+            statueHealth = BossPartyScaling.Scale(soloStatueHealth, partySize);
         }
 
         private void Animate(BossClip clip, float duration, Vector2 facing = default)
@@ -1106,6 +1117,7 @@ namespace PersistentWorld.World
 
             TextMesh countdown = CreateLabel();
             GameObject safeZone = null;
+            SafeCrossEffect safeFx = null;
             Vector2 safeCenter = Vector2.zero;
             BossTelegraph finalWarning = null;
             DoomEffect doom = null;
@@ -1131,7 +1143,15 @@ namespace PersistentWorld.World
                 if (safeZone == null && broken == statues.Count && statuePositions.Count > 0)
                 {
                     safeCenter = statuePositions[Random.Range(0, statuePositions.Count)];
-                    safeZone = CreateSafeZone(safeCenter);
+                    safeZone = CreateSafeZone(safeCenter, endsAt);
+                    safeFx = safeZone.GetComponent<SafeCrossEffect>();
+                }
+                if (safeFx != null)
+                {
+                    bool occupied = false;
+                    foreach (Transform player in AlivePlayers())
+                        if (InsideCross(player.position, safeCenter)) { occupied = true; break; }
+                    safeFx.Occupied = occupied;
                 }
 
                 float remaining = endsAt - Time.time;
@@ -1156,6 +1176,7 @@ namespace PersistentWorld.World
 
             Fire(finalWarning);
             if (doom != null) doom.Detonate();
+            if (safeFx != null) safeFx.Shield();
             foreach (Transform player in AlivePlayers())
             {
                 bool safe = safeZone != null && InsideCross(player.position, safeCenter);
@@ -1284,8 +1305,15 @@ namespace PersistentWorld.World
             statue.position = basePosition;
         }
 
-        private GameObject CreateSafeZone(Vector2 center)
+        // 화려한 연출(SafeCrossEffect)을 쓰고, 그림이 없거나 팔 비율이 그림과 다르면 예전처럼 반투명 막대 두 개로 그린다
+        private GameObject CreateSafeZone(Vector2 center, float endsAt)
         {
+            SafeCrossEffect fx = SafeCrossEffect.Create(center, safeZoneArmLength, safeZoneArmWidth, safeZoneColor, endsAt);
+            if (fx != null)
+            {
+                transitionObjects.Add(fx.gameObject);
+                return fx.gameObject;
+            }
             GameObject root = new GameObject("Safe Cross");
             root.transform.position = center;
             float length = safeZoneArmLength * 2f;
@@ -1304,6 +1332,33 @@ namespace PersistentWorld.World
             renderer.sprite = CombatFeedback.Square;
             renderer.color = new Color(safeZoneColor.r, safeZoneColor.g, safeZoneColor.b, .5f);
             renderer.sortingOrder = -450;
+        }
+
+        // 연출만 보기: 경기장 가운데에 십자가 안전지대를 8초 띄우고 끝에 즉사기 보호막까지 보여 준다 (판정 없음)
+        [ContextMenu("테스트: 십자가 안전지대 연출")]
+        private void TestSafeCross()
+        {
+            if (!Application.isPlaying) return;
+            StartCoroutine(PreviewSafeCross());
+        }
+
+        private IEnumerator PreviewSafeCross()
+        {
+            float endsAt = Time.time + 8f;
+            SafeCrossEffect fx = SafeCrossEffect.Create(arenaCenter, safeZoneArmLength, safeZoneArmWidth, safeZoneColor, endsAt);
+            if (fx == null) yield break;
+            while (fx != null && Time.time < endsAt)
+            {
+                bool occupied = false;
+                foreach (Transform player in AlivePlayers())
+                    if (InsideCross(player.position, arenaCenter)) { occupied = true; break; }
+                fx.Occupied = occupied;
+                yield return null;
+            }
+            if (fx == null) yield break;
+            fx.Shield();
+            yield return new WaitForSeconds(.8f);
+            if (fx != null) Destroy(fx.gameObject);
         }
 
         private bool InsideCross(Vector2 point, Vector2 center)

@@ -158,6 +158,15 @@ namespace PersistentWorld.Networking
             catch (Exception exception) { status = exception.Message; return false; }
         }
 
+        // Editor local-network test: join a local server as a throwaway demo character (nothing is saved).
+        public bool ConnectLocalDemo(string address, string code, string name, int characterClass)
+        {
+            endpoint = address; password = code ?? "";
+            displayName = name; demo = true; loginMode = "demo"; selectClass = false;
+            selectedClass = characterClass; newCharacterKey = null; recoveryKey = "";
+            return Connect(address, password);
+        }
+
         private void StartConnection()
         {
             connecting = true;

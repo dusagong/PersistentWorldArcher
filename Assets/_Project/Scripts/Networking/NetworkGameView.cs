@@ -128,7 +128,7 @@ namespace PersistentWorld.Networking
             foreach (var pair in lines) if (!pair.Value.enabled) retired.Add(pair.Key);
             foreach (int id in retired) { Object.Destroy(lines[id].gameObject); lines.Remove(id); lineHistory.Remove(id); }
         }
-        public void Animate(float blend, int localVisual = 0, Vector3 localPosition = default, Vector2 localInput = default)
+        public void Animate(float blend, int localVisual = 0, Vector3 localPosition = default, Vector2 localInput = default, float? localDodgeAt = null)
         {
             double renderTime = RenderTime;
             foreach (var pair in actors)
@@ -165,7 +165,7 @@ namespace PersistentWorld.Networking
                 }
                 if (characterPoses.TryGetValue(pair.Key, out NetworkCharacterPose pose))
                 {
-                    Sprite directional = pose.Sprite(Time.unscaledTime, pair.Key == localVisual ? (Vector2?)localInput : null);
+                    Sprite directional = pose.Sprite(Time.unscaledTime, pair.Key == localVisual ? (Vector2?)localInput : null, pair.Key == localVisual ? localDodgeAt : null);
                     if (directional != null) { pair.Value.sprite = directional; pair.Value.flipX = pose.FlipX; }
                 }
             }

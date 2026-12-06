@@ -184,8 +184,17 @@ MonoBehaviour:
   phaseTwoPatternInterval: 2.2
   phaseTwoSpeedMultiplier: 1.4
   phaseTwoWarnMultiplier: 0.7
+  weightBarrage: 1.2
+  weightInfection: 1.2
+  weightHoming: 1
+  weightQuakeRings: 1
+  weightEarthquake: 1
+  weightCharge: 1
+  nearEarthquakeBonus: 2
+  farChargeBonus: 1.8
+  infectionActiveScale: 0.3
+  previousPatternScale: 0.5
   chargeMinDistance: 5.5
-  chargePriority: 0.7
   chargeWarnTime: 0.5
   chargePathAlpha: 0.4
   chargeSpeed: 28
@@ -208,7 +217,6 @@ MonoBehaviour:
   homingExplosionRadius: 1
   quakeRadius: 4.5
   quakeTriggerDistance: 5
-  quakePriority: 0.6
   quakeJumpHeight: 1.6
   quakeWarnTime: 1.5
   quakeDamage: 18

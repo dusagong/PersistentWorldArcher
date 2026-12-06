@@ -1,3 +1,4 @@
+using System.Linq;
 using PersistentWorld.Player;
 using UnityEngine;
 
@@ -35,36 +36,185 @@ namespace PersistentWorld.Networking
             RpgGuiTheme.Border(rect, new Color32(88, 112, 93, 255));
         }
 
+        // ---- 왼쪽 위 파티 목록: 틀 없이 이름과 얇은 체력 막대만 (내 체력은 아래 전투 HUD에 있어 뺀다) ----
+        private static readonly Color PartyText = new Color32(237, 235, 220, 255);
+        private static readonly Color PartyMuted = new Color32(237, 235, 220, 150);
+        private static readonly Color PartyHp = new Color32(205, 55, 64, 255);      // 아래 전투 HUD 체력 막대와 같은 빨강
+        private static readonly Color PartyDanger = new Color32(255, 90, 90, 255);
+        private static readonly Color PartyTrack = new Color32(16, 14, 12, 180);
+        private const float PartyDangerRatio = .3f;
+        private GUIStyle partyNameStyle, partyCaptionStyle, partyValueStyle, partyHintStyle, partyButtonStyle, partyButtonSubStyle;
+        private readonly System.Collections.Generic.Dictionary<int, Texture2D> partyPortraits = new System.Collections.Generic.Dictionary<int, Texture2D>();
+        private static readonly Color PartyOutline = new Color32(23, 19, 15, 255);
+        private static readonly Color PartyBrass = new Color32(122, 85, 32, 255);
+        private static readonly Color PartyBrassLight = new Color32(236, 199, 122, 255);
+        // 초상화: 인벤토리 캐릭터 그림에서 얼굴 부분만 잘라 쓴다 (텍스처 좌표, 아래가 0)
+        private static readonly Rect PortraitFace = new Rect(.3f, .47f, .4f, .4f);
+        private static readonly string[] CrestIcon =
+        {
+            "xxxxxxxxx", "x.......x", "x..xxx..x", "x..xxx..x", "x...x...x", ".x.....x.", "..x...x..", "...x.x...", "....x....",
+        };
+        private static readonly string[] CrownIcon = { "x..x..x", "xx.x.xx", "xxxxxxx", "xxxxxxx" };
+
+        private static Color ClassColor(int character) => (CharacterClass)character switch
+        {
+            CharacterClass.Warrior => new Color32(224, 163, 60, 255),
+            CharacterClass.Healer => new Color32(124, 207, 138, 255),
+            _ => new Color32(127, 182, 232, 255),
+        };
+
+        // 배경이 밝아도 읽히도록 1px 아래에 검은 글자를 먼저 깐다
+        private static void ShadowLabel(Rect rect, string text, GUIStyle style, Color color)
+        {
+            Color previous = style.normal.textColor;
+            style.normal.textColor = new Color(0, 0, 0, .75f * color.a);
+            GUI.Label(new Rect(rect.x, rect.y + 1, rect.width, rect.height), text, style);
+            style.normal.textColor = color;
+            GUI.Label(rect, text, style);
+            style.normal.textColor = previous;
+        }
+
+        // 도트 아이콘: x 칸만 칠한다. 검은 그림자를 1칸 아래에 먼저 깐다.
+        private static void PixelIcon(Vector2 at, string[] rows, Color color, float pixel = 1)
+        {
+            for (int pass = 0; pass < 2; pass++)
+                for (int y = 0; y < rows.Length; y++)
+                    for (int x = 0; x < rows[y].Length; x++)
+                        if (rows[y][x] == 'x')
+                            RpgGuiTheme.Fill(new Rect(at.x + x * pixel, at.y + (y + (pass == 0 ? 1 : 0)) * pixel, pixel, pixel),
+                                pass == 0 ? new Color(0, 0, 0, .7f * color.a) : color);
+        }
+
+        // 게임 창(돌 테두리 + 황동 모서리)을 작게 줄인 틀: 반투명 먹색 바탕, 1px 황동 안쪽 선, 네 귀퉁이 황동 징
+        private static void PartyFrame(Rect r, bool lit = false, float alpha = 1)
+        {
+            RpgGuiTheme.Fill(new Rect(r.x + 2, r.y + 3, r.width, r.height), new Color(0, 0, 0, .35f * alpha));
+            RpgGuiTheme.Fill(r, WithAlpha(RpgGuiTheme.Ink, .84f * alpha));
+            RpgGuiTheme.Fill(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height * .45f), new Color(1, 1, 1, (lit ? .06f : .025f) * alpha));
+            RpgGuiTheme.Border(r, WithAlpha(PartyOutline, alpha));
+            RpgGuiTheme.Border(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), WithAlpha(lit ? RpgGuiTheme.Gold : PartyBrass, alpha));
+            foreach (Vector2 c in new[] { new Vector2(r.x, r.y), new Vector2(r.xMax - 5, r.y), new Vector2(r.x, r.yMax - 5), new Vector2(r.xMax - 5, r.yMax - 5) })
+            {
+                RpgGuiTheme.Fill(new Rect(c.x, c.y, 5, 5), WithAlpha(PartyOutline, alpha));
+                RpgGuiTheme.Fill(new Rect(c.x + 1, c.y + 1, 3, 3), WithAlpha(RpgGuiTheme.Gold, alpha));
+                RpgGuiTheme.Fill(new Rect(c.x + 1, c.y + 1, 2, 1), WithAlpha(PartyBrassLight, alpha));
+            }
+        }
+
+        private void EnsurePartyStyles()
+        {
+            menuTheme.Ensure();
+            if (partyNameStyle != null && partyNameStyle.font == menuTheme.SmallLeft.font) return;
+            partyNameStyle = new GUIStyle(menuTheme.SmallLeft) { fontSize = 12, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip, padding = new RectOffset(), margin = new RectOffset(), normal = { background = null } };
+            partyCaptionStyle = new GUIStyle(partyNameStyle) { fontSize = 12 };
+            partyValueStyle = new GUIStyle(partyNameStyle) { fontSize = 11, alignment = TextAnchor.MiddleRight };
+            partyHintStyle = new GUIStyle(partyNameStyle) { fontSize = 11 };
+            partyButtonStyle = new GUIStyle(partyNameStyle) { fontSize = 13 };
+            partyButtonSubStyle = new GUIStyle(partyNameStyle) { fontSize = 10 };
+        }
+
+        private Texture2D PartyPortrait(int character)
+        {
+            if (!partyPortraits.TryGetValue(character, out Texture2D texture))
+                partyPortraits[character] = texture = Resources.Load<Texture2D>("Characters/" + (CharacterClass)character + "InventoryIdle");
+            return texture;
+        }
+
         private void DrawPartyPanel(PlayerFrame me)
         {
+            EnsurePartyStyles();
             Rect rect = PartyRect;
-            RpgGuiTheme.Panel(rect, RpgGuiTheme.Green);
+            if (me.party == 0) { DrawPartyCreate(rect, me); return; }
+
+            PlayerFrame[] members = world.Frame.players.Where(p => p.party == me.party).ToArray();
+            PartyFrame(rect);
             GUI.BeginGroup(rect);
-            GUI.Label(new Rect(14, 14, rect.width - 28, 22), me.party == 0 ? "파티 없음" : "파티 · 우클릭으로 탈퇴", menuTheme.SmallLeft);
-            if (me.party == 0)
+            // 머리 줄: 문장 · 파티 · (파티장이면 왕관) ............ 인원 n/4   (창 아무 데나 우클릭하면 탈퇴 메뉴)
+            PixelIcon(new Vector2(10, 8), CrestIcon, RpgGuiTheme.Gold);
+            ShadowLabel(new Rect(24, 5, 60, 16), "파티", partyCaptionStyle, RpgGuiTheme.Text);
+            if (me.leader)
             {
-                GUI.enabled = !((GameArea)me.area).IsPartyRoom();
-                if (RpgGuiJuice.Button(new Rect(12, 39, rect.width - 24, 30), "1인 파티 만들기", menuTheme.SmallButton)) Send(PartyCommand.Create);
-                GUI.enabled = true;
+                PixelIcon(new Vector2(52, 10), CrownIcon, RpgGuiTheme.Gold);
+                ShadowLabel(new Rect(62, 5, 50, 16), "파티장", partyHintStyle, WithAlpha(PartyBrassLight, .9f));
             }
-            else
+            ShadowLabel(new Rect(rect.width - 50, 5, 40, 16), members.Length + "/" + PartyState.Capacity, partyValueStyle, PartyMuted);
+            RpgGuiTheme.Fill(new Rect(9, PartyHeader - 3, rect.width - 18, 1), WithAlpha(PartyBrass, .9f));
+            RpgGuiTheme.Fill(new Rect(9, PartyHeader - 4, 3, 3), RpgGuiTheme.Gold);
+            RpgGuiTheme.Fill(new Rect(rect.width - 12, PartyHeader - 4, 3, 3), RpgGuiTheme.Gold);
+
+            int row = 0;
+            foreach (PlayerFrame member in members)
             {
-                int row = 0;
-                foreach (PlayerFrame member in world.Frame.players)
-                {
-                    if (member.party != me.party) continue;
-                    float top = 38 + row++ * 42;
-                    string name = (member.leader ? "★ " : "") + member.name;
-                    float nameWidth = rect.width - 120;
-                    while (name.Length > 1 && menuTheme.SmallLeft.CalcSize(new GUIContent(name)).x > nameWidth)
-                        name = name.Substring(0, name.Length - (name.EndsWith("…") ? 2 : 1)) + "…";
-                    GUI.Label(new Rect(12, top, nameWidth, 21), name, menuTheme.SmallLeft);
-                    GUI.Label(new Rect(rect.width - 104, top, 92, 21), $"{member.hp}/{member.maximum}", menuTheme.Muted);
-                    DrawHealthGauge(new Rect(12, top + 26, rect.width - 24, 5), member.hp / (float)Mathf.Max(1, member.maximum));
-                }
+                if (member.id == me.id) continue;
+                DrawPartyMember(new Rect(9, PartyHeader + 3 + row++ * PartyRow, rect.width - 18, PartyRow - 4), member);
             }
+            if (row == 0) ShadowLabel(new Rect(10, PartyHeader + 3, rect.width - 20, 18), "캐릭터를 우클릭해 동료 초대", partyHintStyle, PartyMuted);
             GUI.EndGroup();
         }
+
+        private void DrawPartyMember(Rect r, PlayerFrame member)
+        {
+            bool down = member.hp <= 0;
+            float ratio = member.hp / (float)Mathf.Max(1, member.maximum);
+            bool danger = !down && ratio < PartyDangerRatio;
+            float alpha = down ? .5f : 1f;
+            Color classColor = ClassColor(member.character);
+
+            // 초상화: 검은 테 + 직업색 안쪽 테 + 얼굴
+            var face = new Rect(r.x, r.y + 1, 26, 26);
+            RpgGuiTheme.Fill(face, PartyOutline);
+            RpgGuiTheme.Fill(new Rect(face.x + 1, face.y + 1, face.width - 2, face.height - 2), WithAlpha(classColor, alpha));
+            var inner = new Rect(face.x + 2, face.y + 2, face.width - 4, face.height - 4);
+            RpgGuiTheme.Fill(inner, new Color32(28, 26, 30, 255));
+            if (Event.current.type == EventType.Repaint && PartyPortrait(member.character) is Texture2D portrait)
+            {
+                Color previous = GUI.color;
+                GUI.color = down ? new Color(.55f, .55f, .55f, .8f) : Color.white;
+                GUI.DrawTextureWithTexCoords(inner, portrait, PortraitFace);
+                GUI.color = previous;
+            }
+
+            // 이름 (+ 파티장 왕관) · 위험하면 오른쪽에 남은 HP
+            float left = face.xMax + 7, width = r.xMax - left;
+            float valueWidth = danger ? 30 : down ? 40 : 0;
+            float nameRoom = width - valueWidth - (member.leader ? 11 : 0);
+            string name = member.name;
+            while (name.Length > 1 && partyNameStyle.CalcSize(new GUIContent(name)).x > nameRoom)
+                name = name.Substring(0, name.Length - (name.EndsWith("…") ? 2 : 1)) + "…";
+            ShadowLabel(new Rect(left, r.y - 1, nameRoom, 16), name, partyNameStyle, WithAlpha(PartyText, alpha));
+            if (member.leader)
+                PixelIcon(new Vector2(left + Mathf.Min(nameRoom, partyNameStyle.CalcSize(new GUIContent(name)).x) + 4, r.y + 5), CrownIcon, WithAlpha(RpgGuiTheme.Gold, alpha));
+            if (danger) ShadowLabel(new Rect(r.xMax - valueWidth, r.y - 1, valueWidth, 16), member.hp.ToString(), partyValueStyle, PartyDanger);
+            if (down) ShadowLabel(new Rect(r.xMax - valueWidth, r.y - 1, valueWidth, 16), "쓰러짐", partyValueStyle, WithAlpha(PartyDanger, .85f));
+
+            // HP 막대: 검은 테 + 어두운 홈 + 빨간 채움(윗줄은 밝게). 위험하면 깜빡이고, 쓰러지면 비운 채 표시
+            var bar = new Rect(left, r.y + 17, width, 7);
+            RpgGuiTheme.Fill(bar, PartyOutline);
+            RpgGuiTheme.Fill(new Rect(bar.x + 1, bar.y + 1, bar.width - 2, bar.height - 2), WithAlpha(PartyTrack, alpha));
+            if (down) return;
+            float pulse = danger ? .75f + .25f * Mathf.Sin(Time.unscaledTime * 8) : 1;
+            Color fill = danger ? Color.Lerp(PartyHp, PartyDanger, pulse) : PartyHp;
+            var filled = new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * Mathf.Clamp01(ratio), bar.height - 2);
+            RpgGuiTheme.Fill(filled, fill);
+            RpgGuiTheme.Fill(new Rect(filled.x, filled.y, filled.width, 1), Color.Lerp(fill, Color.white, .35f));
+        }
+
+        // 파티가 없을 때: 게임 창과 같은 틀의 "파티 결성" 버튼 (혼자서도 보스 입장용 1인 파티가 된다)
+        private void DrawPartyCreate(Rect rect, PlayerFrame me)
+        {
+            bool allowed = !((GameArea)me.area).IsPartyRoom();
+            bool hover = allowed && rect.Contains(Event.current.mousePosition);
+            float alpha = allowed ? 1 : .55f;
+            PartyFrame(rect, hover, alpha);
+            PixelIcon(new Vector2(rect.x + 11, rect.y + 9), CrestIcon, WithAlpha(hover ? PartyBrassLight : RpgGuiTheme.Gold, alpha), 2);
+            ShadowLabel(new Rect(rect.x + 36, rect.y + 4, rect.width - 42, 18), "파티 결성", partyButtonStyle, WithAlpha(hover ? PartyBrassLight : RpgGuiTheme.Text, alpha));
+            ShadowLabel(new Rect(rect.x + 36, rect.y + 20, rect.width - 42, 14), allowed ? "혼자서도 보스 입장" : "여기서는 만들 수 없음", partyButtonSubStyle, WithAlpha(PartyMuted, alpha));
+            GUI.enabled = allowed;
+            if (RpgGuiJuice.Button(rect, GUIContent.none, GUIStyle.none)) Send(PartyCommand.Create);
+            GUI.enabled = true;
+        }
+
+        private static Color WithAlpha(Color color, float alpha) { color.a *= alpha; return color; }
 
         // ---- 오른쪽 위 조작키 안내: 접으면 이름 줄만, 펼치면 키캡 모양으로 조작키를 보여준다 (H 또는 클릭) ----
         private const string GuidePref = "pwa.controlGuideOpen";

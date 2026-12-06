@@ -80,7 +80,9 @@ namespace PersistentWorld.Networking
             // Start, stop, reversal and action edges must not wait for the 20Hz heartbeat.
             if (value == lastSentMovement && pending == 0 && Time.unscaledTime < nextSendAt) return;
             if (!pointerBlocked && Input.GetMouseButton(1)) pending |= 1;
-            SubmitInputRpc(value, aim, target, pending, Time.unscaledTimeAsDouble); pending = 0;
+            double sentAt = Time.unscaledTimeAsDouble;
+            if ((pending & 4) != 0) NetworkGameWorld.Instance?.PredictDodge(sentAt, value, aim);
+            SubmitInputRpc(value, aim, target, pending, sentAt); pending = 0;
             lastSentMovement = value;
             nextSendAt = Time.unscaledTime + .05f;
         }
