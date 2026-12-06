@@ -213,7 +213,8 @@ namespace PersistentWorld.World
             var obj = new GameObject(name);
             obj.transform.SetParent(transform, false);
             obj.transform.position = at;
-            var view = obj.AddComponent<SpriteRenderer>();
+            // 온라인 서버는 등록된 그림만 클라이언트에 보낸다. 그냥 AddComponent하면 클라이언트 화면에 십자가가 안 보인다.
+            var view = PersistentWorld.Networking.NetworkVisualRegistry.AddSprite(obj);
             view.sprite = sprite;
             view.sortingOrder = order;
             return view;
