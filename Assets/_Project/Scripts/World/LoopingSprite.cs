@@ -26,6 +26,13 @@ namespace PersistentWorld.World
             }
         }
 
+        // 온라인 서버에서 클라이언트에 보내지 않는 배경 장식이면 끈다. 클라이언트는 같은 장식을 자기 화면에서 직접 움직인다.
+        // (보내는 그림에는 NetworkVisualIdentity가 붙는다. 서버 시작 때 Awake에서 붙으므로 Start에서 본다.)
+        private void Start()
+        {
+            if (PersistentWorld.Networking.NetworkVisualRegistry.Active && GetComponent<PersistentWorld.Networking.NetworkVisualIdentity>() == null) enabled = false;
+        }
+
         private void Update()
         {
             if (frames == null || frames.Length == 0) return;
