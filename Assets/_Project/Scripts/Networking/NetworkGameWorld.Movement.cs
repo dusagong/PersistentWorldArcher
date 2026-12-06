@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PersistentWorld.Combat;
+using PersistentWorld.Player;
 using UnityEngine;
 
 namespace PersistentWorld.Networking
@@ -15,6 +16,21 @@ namespace PersistentWorld.Networking
         private double inputChangedAt;
         private Vector2 inputDirection;
         private bool responsePending;
+        private double predictedDodgeAt = double.NegativeInfinity;
+        // Start the dodge on screen when Space is sent, if the server will accept it (same checks as TryBackstep).
+        // The server still runs the real dodge; its position replaces this one through the normal correction.
+        internal void PredictDodge(double at, Vector2 movement, Vector2 aim)
+        {
+            if (Local is not PlayerFrame me || me.hp <= 0 || me.movementBlocked || me.dodging || me.dodge > .05f ||
+                me.mp < PrototypeManaBalance.DodgeCost || me.held != (int)SkillId.None ||
+                at - predictedDodgeAt < Math.Max(me.dodgeDuration, .2f)) return;
+            if (actorPrefab == null || !actorPrefab.TryGetComponent(out ArcherController template) || template.BackstepDuration <= 0) return;
+            movement = Vector2.ClampMagnitude(movement, 1);
+            Vector2 direction = movement.sqrMagnitude > .01f ? movement : aim.sqrMagnitude > .0001f ? -aim.normalized : Vector2.zero;
+            if (direction == Vector2.zero) return;
+            predictedDodgeAt = at;
+            localPrediction.StartDash(at, direction * template.BackstepDistance / template.BackstepDuration, template.BackstepDuration);
+        }
         internal void SampleLocalMovement(Vector2 value)
         {
             if (Local == null) return;

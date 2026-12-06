@@ -145,9 +145,17 @@ namespace PersistentWorld.World
         public string Portrait => portrait;
         public bool IsPerformingPattern { get; private set; }
 
+        // 보스방 입장 인원에 맞춰 체력을 늘린다. 프리팹에 적힌 값이 1인 기준이다.
+        private int soloHealth;
+        public void ScaleForParty(int partySize)
+        {
+            if (health != null) health.SetMaximum(BossPartyScaling.Scale(soloHealth, partySize));
+        }
+
         private void Awake()
         {
             health = GetComponent<Health>();
+            soloHealth = health != null ? health.Maximum : 1;
             art = GetComponent<WolfSpriteAnimator>();
             body = GetComponent<Collider2D>();
             if (body != null) body.isTrigger = true;

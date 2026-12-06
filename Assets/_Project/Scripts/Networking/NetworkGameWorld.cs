@@ -408,6 +408,9 @@ namespace PersistentWorld.Networking
                 SyncMembers();
                 if (!Parties.EnterBoss(id, room, out ulong[] entering, out string reason)) { Message(id, reason); return; }
                 for (int i = 0; i < entering.Length; i++) Teleport(entering[i], room, mapSpawns[(int)room] + Vector2.right * (.6f * i));
+                // 들어온 인원수만큼 보스 체력을 늘린다 (1인 1.0 / 2인 1.4 / 3인 1.8 / 4인 2.2)
+                if (entity.GetComponent<WolfBossController>() is WolfBossController wolfBoss) wolfBoss.ScaleForParty(entering.Length);
+                else if (entity.GetComponent<BossController>() is BossController golemBoss) golemBoss.ScaleForParty(entering.Length);
                 entity.SetSimulation(true);
                 if (room == GameArea.WolfArena) previousWolfParty = Parties.RoomParty(room); else previousBossParty = Parties.BossParty;
                 foreach (ulong member in entering) Message(member, reason);
@@ -823,7 +826,7 @@ namespace PersistentWorld.Networking
                         PersistentWorld.World.BossIntro.Show(abyssInfo.DisplayName, abyssInfo.DisplayTitle, abyssInfo.Portrait);
                 }
                 view.Apply(Frame);
-                localPrediction.Observe(local.position, local.movementAt, local.moveSpeed, local.movementBlocked, local.area, Time.unscaledTimeAsDouble);
+                localPrediction.Observe(local.position, local.movementAt, local.moveSpeed, local.movementBlocked, local.dodging, local.area, Time.unscaledTimeAsDouble);
                 WolfPuppet.Sync(Frame, viewedArea == (int)GameArea.WolfArena, maps[(int)GameArea.WolfArena]);
                 AbyssBossPuppet.Sync(Frame, viewedArea == (int)GameArea.CaveFloor3);
                 PlayerFrame oldLocal = previous?.players?.FirstOrDefault(p => p.id == local.id);
@@ -886,7 +889,10 @@ namespace PersistentWorld.Networking
         {
             if (view == null || Local is not PlayerFrame local) return;
             float blend = 1 - Mathf.Exp(-20 * Time.unscaledDeltaTime);
-            view.Animate(blend, local.movementBlocked ? 0 : local.visual, PredictedLocalPosition(local), local.movementBlocked ? Vector2.zero : LocalMovement);
+            // A predicted dodge keeps the local character on the prediction path; other locks show the server position.
+            bool locked = local.movementBlocked && localPrediction.Locked;
+            float? dodgeAt = Time.unscaledTimeAsDouble - predictedDodgeAt < .6 ? (float)predictedDodgeAt : null;
+            view.Animate(blend, locked ? 0 : local.visual, PredictedLocalPosition(local), locked ? Vector2.zero : LocalMovement, dodgeAt);
             WolfPuppet.Animate(view);
             AbyssBossPuppet.Animate(view);
             // 늑대 이펙트: 그림이 보간되어 그려지는 서버 시각(0.1초 전)에 이르면 재생한다 (너무 밀리면 바로)

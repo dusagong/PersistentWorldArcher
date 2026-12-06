@@ -6,11 +6,17 @@ namespace PersistentWorld.World
     public sealed class WorldDepthSort : MonoBehaviour
     {
         private SpriteRenderer[] renderers;
+        private bool sorted;
 
         private void Awake() => renderers = GetComponentsInChildren<SpriteRenderer>();
 
+        // Most users are static scenery (1,500+ in the cooperative world): sort once, then only after a move.
+        // Recomputing every frame allocated a scene-name string per object per frame and caused GC hitches.
         private void LateUpdate()
         {
+            if (sorted && !transform.hasChanged) return;
+            sorted = true;
+            transform.hasChanged = false;
             int order = OrderAt(transform.position, 0, gameObject.scene.name);
             foreach (SpriteRenderer renderer in renderers)
                 renderer.sortingOrder = order;

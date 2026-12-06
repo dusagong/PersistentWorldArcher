@@ -55,6 +55,8 @@ namespace PersistentWorld.Player
         public string NearbyPrompt { get; private set; }
         public float BackstepRemaining => Mathf.Max(0, backstepReadyAt - Time.time);
         public float BackstepCooldown => backstepCooldown;
+        public float BackstepDistance => backstepDistance;
+        public float BackstepDuration => backstepDuration;
         internal void ResetPractice()
         {
             StopAllCoroutines(); isDashing = false; backstepReadyAt = 0;

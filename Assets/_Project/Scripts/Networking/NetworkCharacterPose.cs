@@ -43,10 +43,14 @@ namespace PersistentWorld.Networking
         private void Play(CharacterMotion motion, float now)
         { action = motion; actionAt = now; actionAim = aim; }
 
-        internal Sprite Sprite(float now, Vector2? localMovement = null)
+        internal Sprite Sprite(float now, Vector2? localMovement = null, float? localDodgeAt = null)
         {
             if (current == null || current.hp <= 0) return null;
-            Vector2 visibleMovement = current.dodging ? movement : localMovement ?? movement;
+            // A locally predicted dodge plays at once and keeps its own clock when the server confirms it.
+            bool predictedDodge = localDodgeAt.HasValue && now - localDodgeAt.Value < FourDirectionCharacterArt.Duration(character, CharacterMotion.Dodge);
+            bool dodging = current.dodging || predictedDodge;
+            float dodgeStart = localDodgeAt ?? dodgeAt;
+            Vector2 visibleMovement = current.dodging && !localDodgeAt.HasValue ? movement : localMovement ?? movement;
             bool moving = visibleMovement.sqrMagnitude > .0001f;
             CharacterMotion motion = moving ? CharacterMotion.Walk : CharacterMotion.Idle;
             float elapsed = now;
@@ -66,9 +70,9 @@ namespace PersistentWorld.Networking
             }
             else if (current.specialActive && character == CharacterClass.Warrior && !moving)
             { motion = CharacterMotion.Special; holding = true; facing = FourDirectionCharacterArt.Face(aim, facing); }
-            if (current.dodging)
+            if (dodging)
             {
-                motion = CharacterMotion.Dodge; elapsed = now - dodgeAt; holding = false;
+                motion = CharacterMotion.Dodge; elapsed = now - dodgeStart; holding = false;
                 facing = FourDirectionCharacterArt.Face(moving ? visibleMovement.normalized : aim, facing);
             }
             FlipX = SteamCharacterArt.Flip(character, motion, facing);

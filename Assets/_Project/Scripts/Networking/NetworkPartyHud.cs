@@ -31,8 +31,22 @@ namespace PersistentWorld.Networking
         private static Vector2 Pointer => new Vector2(Input.mousePosition.x / Scale, Height - Input.mousePosition.y / Scale);
         private float CombatTop => combatHud != null ? combatHud.TopScreenY / Scale : Height - 124;
         internal void BindCombatHud(CombatHud value) => combatHud = value;
-        private Rect PartyRect => new Rect(12, 12, 250, world.Local == null || world.Local.party == 0 ? 82 :
-            52 + world.Frame.players.Count(p => p.party == world.Local.party) * 42);
+        // 왼쪽 위 파티 창: 파티가 없으면 "파티 결성" 버튼, 있으면 머리 줄 + 나를 뺀 파티원(초상화·이름·HP) 줄
+        // 던전·보스방에서는 전투에 방해되지 않게 작은 모양(compact)으로 그린다
+        private const float PartyWidth = 210, PartyHeader = 28, PartyRow = 32;
+        private const float PartyCompactWidth = 168, PartyCompactHeader = 21, PartyCompactRow = 24;
+        private bool PartyCompact => world.Local != null && ((GameArea)world.Local.area).IsPartyRoom();
+        private Rect PartyRect
+        {
+            get
+            {
+                PlayerFrame me = world.Local;
+                if (me == null || me.party == 0) return new Rect(14, 12, PartyWidth, 56);
+                int others = world.Frame.players.Count(p => p.party == me.party && p.id != me.id);
+                if (PartyCompact) return new Rect(12, 10, PartyCompactWidth, PartyCompactHeader + others * PartyCompactRow + (others > 0 ? 4 : 0));
+                return new Rect(14, 12, PartyWidth, PartyHeader + 9 + Mathf.Max(1, others) * PartyRow - (others > 0 ? 0 : 10));
+            }
+        }
         private Rect InviteRect => new Rect(Mathf.Max(0, Width - 352),
             Mathf.Max(0, CombatTop - 118), Mathf.Min(Width, 340), 110);
         private Rect ContextRect => new Rect(Mathf.Clamp(contextAt.x, 0, Mathf.Max(0, Width - 240)), Mathf.Clamp(contextAt.y, 0, Mathf.Max(0, Height - 140)), 240, 140);
