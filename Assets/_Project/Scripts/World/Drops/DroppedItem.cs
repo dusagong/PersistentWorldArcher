@@ -139,11 +139,25 @@ namespace PersistentWorld.World
             if (age >= PopTime) TryPickup();
         }
 
+        // 떨어진 아이템마다 매 프레임 플레이어를 전부 찾으면 아이템이 많을 때 서버가 느려진다.
+        // 한 프레임에 한 번만 찾아서 모든 아이템이 같이 쓴다.
+        private static ArcherController[] players = System.Array.Empty<ArcherController>();
+        private static int playersFrame = -1;
+        private static ArcherController[] Players()
+        {
+            if (playersFrame != Time.frameCount)
+            {
+                playersFrame = Time.frameCount;
+                players = FindObjectsByType<ArcherController>(FindObjectsSortMode.None);
+            }
+            return players;
+        }
+
         private void TryPickup()
         {
-            foreach (ArcherController player in FindObjectsByType<ArcherController>(FindObjectsSortMode.None))
+            foreach (ArcherController player in Players())
             {
-                if (!player.CompareTag("Player")) continue;
+                if (player == null || !player.CompareTag("Player")) continue;
                 if (player.GetComponent<Health>() is Health h && h.IsDead) continue;
                 if (Vector2.Distance(player.transform.position, transform.position) > PickupRadius) continue;
 

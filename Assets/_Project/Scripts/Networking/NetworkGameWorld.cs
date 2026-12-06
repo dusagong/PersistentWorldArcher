@@ -739,7 +739,7 @@ namespace PersistentWorld.Networking
                 bossPhaseTwo = !caveBoss && (wolfRoom ? CurrentWolf != null && CurrentWolf.IsPhaseTwo : CurrentBoss != null && CurrentBoss.IsPhaseTwo),
                 bossTitle = caveBoss ? "심연의 감시자" : "보스" };
             if (area == GameArea.BossArena)
-                frame.bossNotice = FindObjectsByType<TextMesh>(FindObjectsSortMode.None).FirstOrDefault(t => t.text.Contains("즉사기") && SameArea(t.transform.position, Origin(area)))?.text;
+                frame.bossNotice = BossNoticeView.All.FirstOrDefault(t => t.Text != null && t.Text.Contains("즉사기") && SameArea(t.transform.position, Origin(area)))?.Text;
             if (wolfRoom)
             {
                 frame.bossNotice = WolfWipeBanner.Current;

@@ -18,6 +18,9 @@ namespace PersistentWorld.World
 
         public static DamageNumber Spawn(Vector3 position, string value, Color color)
         {
+            // 온라인 서버는 그리지 않는다. 데미지 숫자는 클라이언트가 피격 소식으로 직접 띄운다.
+            // 서버에서 글자를 만들면 처음 보는 글자마다 폰트를 다시 굽느라 서버 전체가 0.1~0.2초 멈춘다.
+            if (PersistentWorld.Networking.NetworkVisualRegistry.Active) return null;
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             GameObject obj = new GameObject("Damage Number");
             obj.transform.position = position;
