@@ -101,7 +101,9 @@ namespace PersistentWorld.Networking
             if (!Check(Quest(id).step == 2, "real arrow hit own dummy")) yield break;
             NextUntilClosed(); Input(id, Vector2.zero, Vector2.right, actor.transform.position, 4);
             if (!Check(Quest(id).step == 3 && actor.IsDashing, "successful dash not cancelled")) yield break;
-            yield return new WaitForSeconds(.7f); Npc(); NextUntilClosed();
+            yield return new WaitForSeconds(.7f); Npc();
+            if (!Check(Conversation(id).node == "Q01_013", "ready question mark F bypasses equipment menu")) yield break;
+            NextUntilClosed();
             if (!Check(Quest(id).quest == 1, "first report")) yield break;
             Npc(); NextUntilClosed(); Send(4);
             Command(id, PartyCommand.Equip, 0, 0, (int)SkillId.Snipe);

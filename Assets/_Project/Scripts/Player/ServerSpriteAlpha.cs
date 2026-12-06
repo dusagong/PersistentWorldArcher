@@ -7,7 +7,8 @@ using UnityEngine;
 
 namespace PersistentWorld.Player
 {
-    // Only the dedicated server uses baked bounds. Clients retain the original pixels and art.
+    // Dedicated servers and explicit headless load generators use baked bounds.
+    // Graphical game clients retain the original pixels and art.
     // Exact bounds preserve both the >8 trim and >=96 foot-anchor calculations without runtime scans.
     public static class ServerSpriteAlpha
     {

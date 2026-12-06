@@ -34,7 +34,7 @@ namespace PersistentWorld.Editor
                     string sheet = type + (direction == 0 ? "Front" : direction == 2 ? "Back" : "Side");
                     Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.Walk, direction, .2f).texture.name == sheet, "WASD sheet mapping");
                     Check(SteamCharacterArt.Flip(type, CharacterMotion.Walk, direction) == (direction == 1), "left-only mirror");
-                    string standing = type + (direction == 0 ? "Front" : direction == 2 ? "IdleBack" : "IdleSide");
+                    string standing = type + (direction == 0 ? "IdleFront" : direction == 2 ? "IdleBack" : "IdleSide");
                     Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.BasicAttack, direction, .1f).texture.name == standing, "standing attacks use authored idle pose");
                     foreach (CharacterMotion action in new[] { CharacterMotion.Idle, CharacterMotion.SkillOne, CharacterMotion.SkillTwo, CharacterMotion.SkillThree, CharacterMotion.Special })
                         Check(FourDirectionCharacterArt.Frame(type, action, direction, .1f).texture.name == standing, "idle and standing skills preserve authored facing");
@@ -67,7 +67,7 @@ namespace PersistentWorld.Editor
                     "stationary attack retains attack facing and pose");
                 Check(Mathf.Abs(SteamCharacterArt.Frames(type + "Front")[0].bounds.size.y - 1.08f) < .001f,
                     "player height reduced ten percent");
-                foreach (string suffix in new[] { "IdleBack", "IdleSide" })
+                foreach (string suffix in new[] { "IdleFront", "IdleBack", "IdleSide" })
                 {
                     Sprite[] idle = SteamCharacterArt.Frames(type + suffix);
                     Check(idle.Length == 1 && Mathf.Abs(idle[0].bounds.size.y - SteamCharacterArt.PlayerHeight) < .001f &&

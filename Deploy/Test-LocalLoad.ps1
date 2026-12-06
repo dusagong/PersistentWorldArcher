@@ -3,7 +3,7 @@ param(
     [ValidateRange(1,100)][int]$Players = 4,
     [ValidateSet('Idle','Combat')][string]$Mode = 'Idle',
     [ValidateRange(30,300)][int]$Seconds = 30,
-    [ValidateRange(128,4096)][int]$ClientBudgetMB = 1200
+    [ValidateRange(128,4096)][int]$ClientBudgetMB = 384
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -39,7 +39,7 @@ try {
     if(!$ready){throw 'Local load server did not start'}
     for($i=0;$i -lt $Players;$i++) {
         if((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024 -lt 2048) { throw 'Stopped client launch: less than 2 GB free RAM' }
-        $flags = @('-batchmode','-nographics','-logFile',('"'+(Join-Path $logs "client-$i.log")+'"'),'-pwa-connect',"ws://127.0.0.1:$gamePort",'-pwa-code',$env:PWA_JOIN_CODE,'-pwa-account-mode','demo','-pwa-name',"Load$i",'-pwa-character-key',[Guid]::NewGuid().ToString('N'),'-pwa-class',"$($i % 3)")
+        $flags = @('-batchmode','-nographics','-pwa-load-client','-logFile',('"'+(Join-Path $logs "client-$i.log")+'"'),'-pwa-connect',"ws://127.0.0.1:$gamePort",'-pwa-code',$env:PWA_JOIN_CODE,'-pwa-account-mode','demo','-pwa-name',"Load$i",'-pwa-character-key',[Guid]::NewGuid().ToString('N'),'-pwa-class',"$($i % 3)")
         if($Mode -eq 'Combat'){ $flags += @('-pwa-soak-seconds',"$Seconds") }
         $children.Add((Start-Process $binary -ArgumentList $flags -WindowStyle Hidden -PassThru)); Start-Sleep -Milliseconds 750
     }

@@ -74,6 +74,6 @@ namespace PersistentWorld.Editor
             Debug.Log("PWA_RELEASE_FIX_VALIDATION_OK checks=" + checks);
         }
         public static void BuildWindows()
-        { Run(); QuestValidation.Run(); NetworkGameBuild.BuildWindows(); }
+        { SteamCharacterArtValidation.Run(); Run(); QuestValidation.Run(); NetworkGameBuild.BuildWindows(); }
     }
 }

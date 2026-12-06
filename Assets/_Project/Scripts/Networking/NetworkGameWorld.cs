@@ -123,6 +123,7 @@ namespace PersistentWorld.Networking
         private readonly Dictionary<ulong, int> attackSequences = new Dictionary<ulong, int>();
         private int previousBossParty;
         private int viewedArea = -1;
+        private bool headlessLoadClient;
         public static Vector2 Origin(GameArea area) => Vector2.right * ((int)area * 1000);
         public static GameArea AreaAt(Vector2 position) => (GameArea)Mathf.Clamp(Mathf.RoundToInt(position.x / 1000), 0, (int)GameArea.CaveFloor3);
         public static bool SameArea(Vector2 a, Vector2 b) => Instance == null || AreaAt(a) == AreaAt(b);
@@ -140,7 +141,9 @@ namespace PersistentWorld.Networking
             server = true;
 #endif
             NetworkVisualRegistry.Begin(server);
-            if (server && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            headlessLoadClient = !server && Application.isBatchMode && NetworkSandbox.HasArgument("-pwa-load-client") &&
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
+            if ((server || headlessLoadClient) && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 ServerSpriteAlpha.Prepare(assets);
             gameCamera.enabled = !server;
             PrepareProgress(server);
@@ -337,6 +340,9 @@ namespace PersistentWorld.Networking
             if (NearSmith(id, actor, 1.3f))
             {
                 QuestShow(id, "NPC_ROOT");
+                // A '?' means this player can report/finish: use the existing validated
+                // quest route immediately instead of asking about crafting first.
+                if (Quest(id).Ready(QuestMaterials(id))) QuestAction(id, 0, Conversation(id).sequence);
                 return;
             }
             ScenePortal portal = FindObjectsByType<ScenePortal>(FindObjectsSortMode.None)
@@ -798,6 +804,9 @@ namespace PersistentWorld.Networking
                 }
                 PlayerFrame local = Local;
                 if (local == null) return;
+                // Load generators still decode all server frames and send real gameplay RPCs,
+                // but do not allocate presentation textures/proxies on a machine with no display.
+                if (headlessLoadClient) { ApplyInventory(Frame.inventory); return; }
                 GameAudio.SetArea((GameArea)local.area);
                 ApplyInventory(Frame.inventory);
                 if (Frame.smithRequest != clientSmithRequest)
@@ -888,7 +897,7 @@ namespace PersistentWorld.Networking
         private static Vector3 CameraTarget(PlayerFrame local) => new Vector3(local.position.x, local.position.y + .4f, -10);
         private void LateUpdate()
         {
-            if (view == null || Local is not PlayerFrame local) return;
+            if (headlessLoadClient || view == null || Local is not PlayerFrame local) return;
             float blend = 1 - Mathf.Exp(-20 * Time.unscaledDeltaTime);
             // A predicted dodge keeps the local character on the prediction path; other locks show the server position.
             bool locked = local.movementBlocked && localPrediction.Locked;

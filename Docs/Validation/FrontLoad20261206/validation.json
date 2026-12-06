@@ -1,0 +1,27 @@
+{
+  "frontAssets": [
+    {
+      "asset": "HealerIdleFront",
+      "sourceUnchanged": true
+    },
+    {
+      "asset": "ArcherIdleFront",
+      "sourceUnchanged": true
+    },
+    {
+      "asset": "WarriorIdleFront",
+      "sourceUnchanged": true
+    }
+  ],
+  "artChecks": 393,
+  "releaseFixChecks": 13,
+  "questChecks": 134,
+  "stationaryFront": "New authored single-pose sprites",
+  "movingFront": "Original Front walk sheets retained",
+  "characterSelection": "DrawPreview uses Idle direction 0",
+  "loadClient": "Explicit -pwa-load-client + batchmode + Null graphics only; decoded snapshots and real input RPCs; presentation proxies skipped and source pixels released",
+  "normalClient": "Original pixels and presentation retained",
+  "manualTarget": "Town dedicated target and wooden stand observed through CUA",
+  "music": "Actual slider drag logged volume=0 mute=True playing=False; user confirmation also received",
+  "readyQuestInteraction": "PASS: question mark F bypasses equipment menu; full quest runtime passed at Library/Validation/Quest-Runtime-20261206-203545"
+}
