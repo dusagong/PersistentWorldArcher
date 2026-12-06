@@ -34,7 +34,10 @@ namespace PersistentWorld.Editor
                     string sheet = type + (direction == 0 ? "Front" : direction == 2 ? "Back" : "Side");
                     Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.Walk, direction, .2f).texture.name == sheet, "WASD sheet mapping");
                     Check(SteamCharacterArt.Flip(type, CharacterMotion.Walk, direction) == (direction == 1), "left-only mirror");
-                    Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.BasicAttack, direction, .1f).texture.name == sheet, "attacks preserve new character identity");
+                    string standing = type + (direction == 0 ? "Front" : direction == 2 ? "IdleBack" : "IdleSide");
+                    Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.BasicAttack, direction, .1f).texture.name == standing, "standing attacks use authored idle pose");
+                    foreach (CharacterMotion action in new[] { CharacterMotion.Idle, CharacterMotion.SkillOne, CharacterMotion.SkillTwo, CharacterMotion.SkillThree, CharacterMotion.Special })
+                        Check(FourDirectionCharacterArt.Frame(type, action, direction, .1f).texture.name == standing, "idle and standing skills preserve authored facing");
                     Check(FourDirectionCharacterArt.Frame(type, CharacterMotion.Dodge, direction, 10).name.EndsWith("_11"), "dodge reaches final frame without wrapping");
                 }
                 Type poseType = typeof(NetworkGameWorld).Assembly.GetType("PersistentWorld.Networking.NetworkCharacterPose");
@@ -64,6 +67,21 @@ namespace PersistentWorld.Editor
                     "stationary attack retains attack facing and pose");
                 Check(Mathf.Abs(SteamCharacterArt.Frames(type + "Front")[0].bounds.size.y - 1.08f) < .001f,
                     "player height reduced ten percent");
+                foreach (string suffix in new[] { "IdleBack", "IdleSide" })
+                {
+                    Sprite[] idle = SteamCharacterArt.Frames(type + suffix);
+                    Check(idle.Length == 1 && Mathf.Abs(idle[0].bounds.size.y - SteamCharacterArt.PlayerHeight) < .001f &&
+                        Mathf.Abs(idle[0].bounds.min.y) < .001f, "single idle pose retains size and ground anchor");
+                }
+                var stoppedPose = Activator.CreateInstance(poseType, true);
+                observe.Invoke(stoppedPose, new object[] { before, Vector2.left, 0, 3f });
+                observe.Invoke(stoppedPose, new object[] { after, Vector2.left, 0, 3.1f });
+                sample.Invoke(stoppedPose, new object[] { 3.1f, null });
+                var still = new PlayerFrame { character = (int)type, hp = 100, position = after.position };
+                observe.Invoke(stoppedPose, new object[] { still, Vector2.left, 0, 3.2f });
+                var idleAfterWalk = (Sprite)sample.Invoke(stoppedPose, new object[] { 3.2f, null });
+                Check(idleAfterWalk.texture.name == type + "IdleSide" && (bool)poseType.GetProperty("FlipX", flags).GetValue(stoppedPose),
+                    "online stopping replaces walk frame with mirrored idle pose");
             }
             Sprite[] guide = SteamCharacterArt.Frames("GuideIdle");
             Check(guide != null && guide.Length == 28, "guide entire 28-frame sequence");

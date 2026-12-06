@@ -12,6 +12,7 @@ namespace PersistentWorld.Player
         public static (int columns, int rows) Grid(string name)
         {
             if (name == "GuideIdle") return (4, 7);
+            if (name.EndsWith("IdleBack") || name.EndsWith("IdleSide")) return (1, 1);
             if (name.EndsWith("Dodge")) return (4, 3);
             return name.StartsWith("Archer") ? (5, 2) : (3, 3);
         }
@@ -49,6 +50,13 @@ namespace PersistentWorld.Player
         public static Sprite Frame(CharacterClass character, CharacterMotion motion, int direction, float elapsed)
         {
             bool dodge = motion == CharacterMotion.Dodge;
+            // The supplied idle PNGs are single poses, not walking sheets. Use them for
+            // standing casts too; the separate skill effects continue their own animation.
+            if (!dodge && motion != CharacterMotion.Walk && direction != 0)
+            {
+                Sprite[] idle = Frames(character + (direction == 2 ? "IdleBack" : "IdleSide"));
+                if (idle != null) return idle[0];
+            }
             string suffix = dodge ? "Dodge" : direction == 2 ? "Back" : direction == 1 || direction == 3 ? "Side" : "Front";
             Sprite[] frames = Frames(character + suffix);
             if (frames == null) return null;
