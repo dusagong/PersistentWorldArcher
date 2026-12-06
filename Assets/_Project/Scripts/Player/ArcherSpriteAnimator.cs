@@ -105,6 +105,7 @@ namespace PersistentWorld.Player
                 facing = FourDirectionCharacterArt.Face(controller.AimDirection, facing);
             }
             else if (skills != null && skills.VisualMotion != CharacterMotion.Idle &&
+                !(moving && skills.VisualMotion == CharacterMotion.BasicAttack) &&
                 Time.time - skills.VisualMotionAt < FourDirectionCharacterArt.Duration(loadedClass, skills.VisualMotion))
             {
                 motion = skills.VisualMotion; elapsed = Time.time - skills.VisualMotionAt;

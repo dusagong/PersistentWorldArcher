@@ -259,16 +259,17 @@ namespace PersistentWorld.UI
             if (GUI.Button(new Rect(r.xMax - 44, r.y + 12, 30, 30), "×", button)) Close();
             if (Frame.node == "NPC_ROOT")
             {
-                GUI.Label(new Rect(left, r.y + 68, textWidth, 65), "무엇을 도와줄까?", body);
+                GUI.Label(new Rect(left, r.y + 68, textWidth, 80), QuestUiLayout.DialogueText("NPC_ROOT"), body);
                 float width = (textWidth - 20) / 2;
                 if (GUI.Button(new Rect(left, r.y + 155, width, 48), Frame.quest < 4 ? "퀘스트 대화" : "튜토리얼 완료 안내", link)) Send(0);
                 if (GUI.Button(new Rect(left + width + 20, r.y + 155, width, 48), "장비 제작 · 강화", button)) Send(1);
                 return;
             }
-            if (node == null) return;
-            var text = Expand(node.text);
-            int count = reveal || historyIndex < history.Count - 1 ? text.Length : Mathf.Min(text.Length, Mathf.FloorToInt((Time.unscaledTime - openedAt) * (portraits != null ? portraits.charactersPerSecond : 38)));
+            var text = Expand(QuestUiLayout.DialogueText(id));
+            int count = QuestUiLayout.VisibleCharacters(text, reveal || historyIndex < history.Count - 1,
+                Time.unscaledTime - openedAt, portraits != null ? portraits.charactersPerSecond : 38);
             GUI.Label(new Rect(left, r.y + 65, textWidth, 169), text.Substring(0, count), body);
+            if (node == null) return;
             GUI.enabled = historyIndex > 0;
             if (GUI.Button(new Rect(left, r.yMax - 55, 104, 38), "이전", button)) { historyIndex--; reveal = true; }
             GUI.enabled = true;

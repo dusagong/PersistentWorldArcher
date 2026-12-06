@@ -20,6 +20,7 @@ namespace PersistentWorld.Player
         [SerializeField] private float skillRange = 6f;
         [SerializeField] private float reviveRange = 3f;
         public static bool SpecialSkillsEnabled { get; set; } = true;
+        public const float HealerReviveCooldown = 45;
         private static readonly Dictionary<string, float> SessionReady = new Dictionary<string, float>();
         private static readonly Dictionary<string, float> SessionDurations = new Dictionary<string, float>();
         private readonly Dictionary<string, float> personalReady = new Dictionary<string, float>();
@@ -78,10 +79,10 @@ namespace PersistentWorld.Player
         internal void ResetPractice()
         {
             pendingArrows.Clear();
-            Cancel(); Ready.Clear(); HudCooldownDurations.Clear();
+            Cancel(true); Ready.Clear(); HudCooldownDurations.Clear();
             attackReadyAt = specialEndsAt = comboEndsAt = 0; combo = 0;
         }
-        private void OnDisable() { pendingArrows.Clear(); Cancel(); }
+        private void OnDisable() { pendingArrows.Clear(); Cancel(true); }
         private string Key(SkillId id) => loadout.Class + ":" + id;
         public float Cooldown(SkillId id) => Ready.TryGetValue(Key(id), out float ready) ? Mathf.Max(0, ready - Time.time) : 0;
         private void SetCooldown(SkillId id, float seconds)
@@ -102,13 +103,13 @@ namespace PersistentWorld.Player
                 Ready[key] = Time.time + 6;
                 HudCooldownDurations[key] = Ready[key] - Time.time;
             }
-            Cancel(); combo = 0; specialEndsAt = 0; SpecialActiveDuration = 0;
+            Cancel(true); combo = 0; specialEndsAt = 0; SpecialActiveDuration = 0;
             previousClass = loadout.Class;
         }
 
         private void Update()
         {
-            if (health.IsDead) { pendingArrows.Clear(); Cancel(); return; }
+            if (health.IsDead) { pendingArrows.Clear(); Cancel(true); return; }
             // Accepted basic shots survive movement, dodge and UI/skill cancellation.
             // Death, disabling, loadout changes and losing the weapon still invalidate them.
             if (!controller.HasWeapon) pendingArrows.Clear();
@@ -352,7 +353,7 @@ namespace PersistentWorld.Player
                 }
                 if (nearest == null || !nearest.Revive(.7f, 3)) return false;
                 controller.Mana.TrySpend(manaCost);
-                Ready[loadout.Class + ":Special"] = Time.time + 180;
+                Ready[loadout.Class + ":Special"] = Time.time + HealerReviveCooldown;
                 if (ClassSheetEffect.Play(ClassArtEffect.HealerRevive, nearest.transform.position, owner: nearest.transform) == null)
                     SkillIndicator.Create(Color.green, .6f).Circle(nearest.transform.position, 1, 1);
             }
@@ -419,10 +420,12 @@ namespace PersistentWorld.Player
             preview = null;
         }
 
-        public void Cancel()
+        public void Cancel(bool endEffects = false)
         {
             VisualMotion = CharacterMotion.Idle;
             ClearHold(); StopAllCoroutines(); busy = releasing = false;
+            // Movement/UI interrupts channels, but accepted attacks and released effects finish naturally.
+            if (!endEffects) return;
             foreach (SwordSwingEffect effect in UnityEngine.Object.FindObjectsByType<SwordSwingEffect>(FindObjectsSortMode.None))
                 if (effect.Owner == transform) Destroy(effect.gameObject);
             foreach (ClassSheetEffect effect in UnityEngine.Object.FindObjectsByType<ClassSheetEffect>(FindObjectsSortMode.None))
@@ -437,7 +440,7 @@ namespace PersistentWorld.Player
         {
             pendingArrows.Clear();
             if (combo > 0) SetCooldown(SkillId.ComboSlash, 6);
-            Cancel(); specialEndsAt = 0; SpecialActiveDuration = 0; combo = 0;
+            Cancel(true); specialEndsAt = 0; SpecialActiveDuration = 0; combo = 0;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

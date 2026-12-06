@@ -134,6 +134,7 @@ namespace PersistentWorld.Networking
             Health.DamageApplied += RecordHit;
             Application.runInBackground = true;
             bool server = NetworkSandbox.HasArgument("-pwa-server");
+            if (server && NetworkSandbox.HasArgument("-pwa-skill-visibility-validation")) gameObject.AddComponent<SkillVisibilityProbe>();
             if (server && NetworkSandbox.HasArgument("-pwa-projectile-input-validation")) gameObject.AddComponent<ProjectileInputProbe>();
 #if UNITY_SERVER && !UNITY_EDITOR
             server = true;
@@ -488,7 +489,12 @@ namespace PersistentWorld.Networking
             else return;
             for (int i = 0; i < moving.Length; i++)
             {
-                Teleport(moving[i], destination, spawn + Vector2.right * (.6f * i));
+                // The boss entrance narrows at the sides: extending one row to the
+                // right places player four outside its wall. Keep the party inside.
+                Vector2 offset = destination == GameArea.CaveFloor3 && moving.Length > 1
+                    ? new Vector2(i % 2 == 0 ? -.4f : .4f, (i / 2) * .8f)
+                    : Vector2.right * (.6f * i);
+                Teleport(moving[i], destination, spawn + offset);
                 Message(moving[i], $"동굴 {(int)destination - (int)GameArea.CaveFloor1 + 1}층으로 이동했습니다.");
             }
         }

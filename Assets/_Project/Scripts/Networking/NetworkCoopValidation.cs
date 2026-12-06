@@ -353,8 +353,12 @@ namespace PersistentWorld.Networking
             yield return new WaitForSeconds(.1f);
             Require(cleansing.Completed && !cleansing.GetComponent<CombatStatus>().Vulnerable && cleansing.GetComponent<CombatStatus>().MovementMultiplier == 1,
                 "cleanse removes actual slow and vulnerability");
-            Require(actors[leader].Skills.TrySpecial() && reviving.Completed && !reviving.GetComponent<Health>().IsDead && actors[leader].Skills.SpecialRemaining > 179,
-                "actual healer revival completes practice and starts three minute cooldown");
+            bool reviveCast = actors[leader].Skills.TrySpecial();
+            float reviveRemaining = actors[leader].Skills.SpecialRemaining;
+            Require(reviveCast && reviving.Completed && !reviving.GetComponent<Health>().IsDead &&
+                reviveRemaining > 44 && reviveRemaining <= 45.01f,
+                "actual healer revival completes practice and starts forty-five second cooldown" +
+                $" cast={reviveCast} completed={reviving.Completed} hp={reviving.GetComponent<Health>().Current} remaining={reviveRemaining:R}");
             world.ValidationStage = 31; yield return new WaitForSeconds(.6f);
             actors[leader].Mana.Restore(100);
             Require(actors[leader].TryBackstep() && actors[leader].BackstepRemaining > 0,

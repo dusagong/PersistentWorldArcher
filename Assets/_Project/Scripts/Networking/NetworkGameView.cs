@@ -23,6 +23,7 @@ namespace PersistentWorld.Networking
         private readonly Dictionary<int, List<(double time, SpriteFrame frame)>> history = new Dictionary<int, List<(double, SpriteFrame)>>();
         private readonly Dictionary<int, float> flashes = new Dictionary<int, float>();
         private readonly Dictionary<int, float> born = new Dictionary<int, float>();
+        private readonly Dictionary<int, double> animationDepartures = new Dictionary<int, double>();
         private readonly Dictionary<int, NetworkCharacterPose> characterPoses = new Dictionary<int, NetworkCharacterPose>();
         // 몬스터 피격 연출(움찔·납작·멈칫): 서버는 그리지 않고 클라이언트가 피격 소식으로 직접 재생한다
         private readonly Dictionary<int, (float at, Vector2 away, float distance)> reactions = new Dictionary<int, (float, Vector2, float)>();
@@ -49,6 +50,7 @@ namespace PersistentWorld.Networking
             foreach (SpriteFrame data in frame.sprites)
             {
                 visible.Add(data.id);
+                animationDepartures.Remove(data.id);
                 if (!actors.TryGetValue(data.id, out SpriteRenderer visual))
                 {
                     visual = new GameObject("Server Visual " + data.id).AddComponent<SpriteRenderer>();
@@ -102,7 +104,14 @@ namespace PersistentWorld.Networking
                     if (directional != null) { body.sprite = directional; body.flipX = pose.FlipX; }
                 }
             foreach (var pair in actors) if (!visible.Contains(pair.Key))
-                pair.Value.enabled = targets[pair.Key].swordSwing && Time.unscaledTime - born[pair.Key] < PersistentWorld.Combat.SwordSwingEffect.Duration;
+            {
+                bool animated = targets[pair.Key].animation != null;
+                if (animated && !animationDepartures.ContainsKey(pair.Key)) animationDepartures[pair.Key] = frame.time;
+                // Effects are drawn on the interpolation clock too. Do not cut their last 100ms
+                // just because the newest server snapshot already says they have finished.
+                pair.Value.enabled = (animated && RenderTime < animationDepartures[pair.Key]) ||
+                    (targets[pair.Key].swordSwing && Time.unscaledTime - born[pair.Key] < PersistentWorld.Combat.SwordSwingEffect.Duration);
+            }
             visible.Clear();
             foreach (LineFrame data in frame.lines)
             {
@@ -123,7 +132,7 @@ namespace PersistentWorld.Networking
             // Remove retired objects instead of retaining an unbounded history of projectiles/effects.
             retired.Clear();
             foreach (var pair in actors) if (!pair.Value.enabled && (frame.abyss == null || pair.Key != frame.abyss.visual)) retired.Add(pair.Key);
-            foreach (int id in retired) { Object.Destroy(actors[id].gameObject); actors.Remove(id); targets.Remove(id); history.Remove(id); flashes.Remove(id); born.Remove(id); characterPoses.Remove(id); reactions.Remove(id); }
+            foreach (int id in retired) RetireVisual(id);
             retired.Clear();
             foreach (var pair in lines) if (!pair.Value.enabled) retired.Add(pair.Key);
             foreach (int id in retired) { Object.Destroy(lines[id].gameObject); lines.Remove(id); lineHistory.Remove(id); }
@@ -187,6 +196,15 @@ namespace PersistentWorld.Networking
                     }
                 }
             }
+            retired.Clear();
+            foreach (var pair in animationDepartures) if (renderTime >= pair.Value) retired.Add(pair.Key);
+            foreach (int id in retired) RetireVisual(id);
+        }
+        private void RetireVisual(int id)
+        {
+            if (actors.TryGetValue(id, out var visual)) Object.Destroy(visual.gameObject);
+            actors.Remove(id); targets.Remove(id); history.Remove(id); flashes.Remove(id); born.Remove(id);
+            characterPoses.Remove(id); reactions.Remove(id); animationDepartures.Remove(id);
         }
         private Vector2 CharacterAim(PlayerFrame player, GameFrame frame, out int comboEffect)
         {
@@ -326,7 +344,7 @@ namespace PersistentWorld.Networking
             foreach (var pair in actors) if (pair.Value != null) Object.Destroy(pair.Value.gameObject);
             foreach (var pair in lines) if (pair.Value != null) Object.Destroy(pair.Value.gameObject);
             actors.Clear(); lines.Clear(); targets.Clear(); history.Clear(); flashes.Clear(); born.Clear();
-            characterPoses.Clear(); reactions.Clear();
+            characterPoses.Clear(); reactions.Clear(); animationDepartures.Clear();
             clockReady = false;
         }
     }

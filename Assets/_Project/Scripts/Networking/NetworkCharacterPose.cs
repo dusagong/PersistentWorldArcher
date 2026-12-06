@@ -62,7 +62,8 @@ namespace PersistentWorld.Networking
                     : FourDirectionCharacterArt.ForSkill((SkillId)current.held);
                 holding = motion != CharacterMotion.Walk; facing = FourDirectionCharacterArt.Face(aim, facing);
             }
-            else if (action != CharacterMotion.Idle && now - actionAt < FourDirectionCharacterArt.Duration(character, action))
+            else if (action != CharacterMotion.Idle && !(moving && action == CharacterMotion.BasicAttack) &&
+                now - actionAt < FourDirectionCharacterArt.Duration(character, action))
             {
                 motion = action; elapsed = now - actionAt;
                 facing = FourDirectionCharacterArt.Face(actionAim, facing);

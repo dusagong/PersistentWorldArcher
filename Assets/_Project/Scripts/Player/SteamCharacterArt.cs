@@ -8,9 +8,11 @@ namespace PersistentWorld.Player
     {
         private static readonly Dictionary<string, Sprite[]> Sheets = new();
         public const string Root = "Characters/SteamCharacters/";
+        public const float PlayerHeight = 1.08f;
         public static (int columns, int rows) Grid(string name)
         {
             if (name == "GuideIdle") return (4, 7);
+            if (name.EndsWith("IdleBack") || name.EndsWith("IdleSide")) return (1, 1);
             if (name.EndsWith("Dodge")) return (4, 3);
             return name.StartsWith("Archer") ? (5, 2) : (3, 3);
         }
@@ -27,7 +29,7 @@ namespace PersistentWorld.Player
             var pixels = ServerSpriteAlpha.Read(texture);
             RectInt first = pixels.Bounds(new RectInt(0, (grid.rows - 1) * h, w, h));
             // Preserve one scale for the complete clip, regardless of changing pose extents.
-            float ppu = Mathf.Max(1, first.height) / 1.2f;
+            float ppu = Mathf.Max(1, first.height) / (name == "GuideIdle" ? 1.2f : PlayerHeight);
             frames = new Sprite[grid.columns * grid.rows];
             for (int i = 0; i < frames.Length; i++)
             {
@@ -48,6 +50,13 @@ namespace PersistentWorld.Player
         public static Sprite Frame(CharacterClass character, CharacterMotion motion, int direction, float elapsed)
         {
             bool dodge = motion == CharacterMotion.Dodge;
+            // The supplied idle PNGs are single poses, not walking sheets. Use them for
+            // standing casts too; the separate skill effects continue their own animation.
+            if (!dodge && motion != CharacterMotion.Walk && direction != 0)
+            {
+                Sprite[] idle = Frames(character + (direction == 2 ? "IdleBack" : "IdleSide"));
+                if (idle != null) return idle[0];
+            }
             string suffix = dodge ? "Dodge" : direction == 2 ? "Back" : direction == 1 || direction == 3 ? "Side" : "Front";
             Sprite[] frames = Frames(character + suffix);
             if (frames == null) return null;
@@ -57,5 +66,17 @@ namespace PersistentWorld.Player
         }
         public static bool Flip(CharacterClass character, CharacterMotion motion, int direction) => direction == 1 &&
             Frames(character + (motion == CharacterMotion.Dodge ? "Dodge" : "Side")) != null;
+
+        public static void DrawPreview(Rect rect, CharacterClass character)
+        {
+            Sprite sprite = FourDirectionCharacterArt.Frame(character, CharacterMotion.Idle, 0, 0);
+            if (sprite == null) return;
+            Rect source = sprite.rect;
+            float scale = Mathf.Min(rect.width / source.width, rect.height / source.height);
+            Rect target = new Rect(rect.center.x - source.width * scale / 2, rect.yMax - source.height * scale,
+                source.width * scale, source.height * scale);
+            GUI.DrawTextureWithTexCoords(target, sprite.texture, new Rect(source.x / sprite.texture.width,
+                source.y / sprite.texture.height, source.width / sprite.texture.width, source.height / sprite.texture.height), true);
+        }
     }
 }

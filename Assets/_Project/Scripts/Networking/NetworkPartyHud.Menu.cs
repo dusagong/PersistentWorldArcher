@@ -542,6 +542,7 @@ namespace PersistentWorld.Networking
                 {
                     GUILayout.BeginVertical(menuTheme.Card);
                     GUILayout.Label(SkillCatalog.ClassName(type), menuTheme.Center);
+                    SteamCharacterArt.DrawPreview(GUILayoutUtility.GetRect(1, 96, GUILayout.ExpandWidth(true)), type);
                     if (RpgGuiJuice.LayoutButton(SkillCatalog.ClassName(type) + "로 변경")) Send(PartyCommand.ChangeClass, first: (int)type);
                     GUILayout.EndVertical(); GUILayout.Space(8);
                 }

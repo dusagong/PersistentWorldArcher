@@ -5,6 +5,11 @@ namespace PersistentWorld.UI
 {
     public static class QuestUiLayout
     {
+        public static string DialogueText(string id) => id == "NPC_ROOT"
+            ? "무엇을 도와줄까?\n퀘스트 대화를 선택하면 이야기를 이어갈 수 있어."
+            : TutorialQuestCatalog.Get(id)?.text ?? "대화를 준비하고 있습니다. 잠시 후 다시 말을 걸어 주세요.";
+        public static int VisibleCharacters(string text, bool reveal, float elapsed, float speed) =>
+            string.IsNullOrEmpty(text) ? 0 : reveal ? text.Length : Mathf.Clamp(Mathf.FloorToInt(Mathf.Max(0, elapsed) * Mathf.Max(1, speed)), 1, text.Length);
         public static bool KeyboardAdvanceAllowed(QuestDialogueNode node) => node != null && (node.choices == null || node.choices.Length == 0);
         public static Rect Tracker(Rect guide, bool open) => new Rect(guide.x, guide.yMax + 8, guide.width, open ? 156 : 40);
         public static Rect Dialogue(float width, float height) => new Rect((width - Mathf.Min(1160, width - 48)) / 2, height - 332, Mathf.Min(1160, width - 48), 308);
