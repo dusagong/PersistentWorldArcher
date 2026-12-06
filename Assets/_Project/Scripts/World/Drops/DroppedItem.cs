@@ -78,7 +78,8 @@ namespace PersistentWorld.World
                 iconObject.transform.localScale = Vector3.one * IconSize * .7f;
             }
 
-            if (quantity > 1)
+            // 개수 글자(TextMesh)는 클라이언트에 보내지 않는다. 서버에서 만들면 첫 드롭 때 폰트를 굽느라 서버 전체가 멈췄다.
+            if (quantity > 1 && !PersistentWorld.Networking.NetworkVisualRegistry.Active)
             {
                 GameObject countObject = new GameObject("Count");
                 countObject.transform.SetParent(obj.transform, false);
@@ -139,11 +140,25 @@ namespace PersistentWorld.World
             if (age >= PopTime) TryPickup();
         }
 
+        // 떨어진 아이템마다 매 프레임 플레이어를 전부 찾으면 아이템이 많을 때 서버가 느려진다.
+        // 한 프레임에 한 번만 찾아서 모든 아이템이 같이 쓴다.
+        private static ArcherController[] players = System.Array.Empty<ArcherController>();
+        private static int playersFrame = -1;
+        private static ArcherController[] Players()
+        {
+            if (playersFrame != Time.frameCount)
+            {
+                playersFrame = Time.frameCount;
+                players = FindObjectsByType<ArcherController>(FindObjectsSortMode.None);
+            }
+            return players;
+        }
+
         private void TryPickup()
         {
-            foreach (ArcherController player in FindObjectsByType<ArcherController>(FindObjectsSortMode.None))
+            foreach (ArcherController player in Players())
             {
-                if (!player.CompareTag("Player")) continue;
+                if (player == null || !player.CompareTag("Player")) continue;
                 if (player.GetComponent<Health>() is Health h && h.IsDead) continue;
                 if (Vector2.Distance(player.transform.position, transform.position) > PickupRadius) continue;
 

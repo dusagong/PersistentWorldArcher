@@ -76,7 +76,8 @@ namespace PersistentWorld.World
         private void Start()
         {
             if (lastHealth < 0 && health.Current > 0) lastHealth = health.Current;
-            if (showFlash && body != null) CreateFlash();
+            // 온라인 서버는 그리지 않는다. 피격 번쩍임은 클라이언트가 피격 소식으로 직접 재생하므로 서버에는 만들지 않는다.
+            if (showFlash && body != null && !PersistentWorld.Networking.NetworkVisualRegistry.Active) CreateFlash();
             if (showHealthBar) CreateHealthBar();
         }
 
@@ -194,7 +195,8 @@ namespace PersistentWorld.World
             barBack = CreateBarPart("Back", new Color(0f, 0f, 0f, .7f), new Vector3(healthBarWidth + .04f, healthBarHeight + .04f, 1f));
             barFront = CreateBarPart("Fill", new Color(.9f, .2f, .2f), new Vector3(healthBarWidth, healthBarHeight, 1f));
             barFill = barFront.transform;
-            if (showHealthNumbers)
+            // HP 글자(TextMesh)는 클라이언트에 보내지 않는다. 서버에서 만들면 매 프레임 글자만 새로 쓰고 버린다.
+            if (showHealthNumbers && !PersistentWorld.Networking.NetworkVisualRegistry.Active)
             {
                 var labelObject = new GameObject("HP Label");
                 labelObject.transform.SetParent(barRoot, false);

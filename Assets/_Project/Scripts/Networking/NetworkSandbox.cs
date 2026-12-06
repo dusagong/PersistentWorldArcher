@@ -55,13 +55,17 @@ namespace PersistentWorld.Networking
         private const int CooperativePacketQueueSize = 1024;
         [Serializable] private sealed class Ticket { public int protocol, selected; public string code, name, characterKey, mode, schema; }
 
+        // 실행 옵션은 실행 중에 바뀌지 않는다. GetCommandLineArgs()는 부를 때마다 배열을 새로 복사하므로
+        // (테스트 부품들이 매 프레임 옵션을 확인해서 서버 메모리 쓰레기의 31%가 여기서 나왔다) 한 번만 읽어 둔다.
+        private static string[] commandLine;
+        private static string[] CommandLine => commandLine ??= Environment.GetCommandLineArgs();
         public static string Argument(string name, string fallback = null)
         {
-            string[] args = Environment.GetCommandLineArgs();
+            string[] args = CommandLine;
             for (int i = 0; i < args.Length - 1; i++) if (args[i] == name) return args[i + 1];
             return fallback;
         }
-        public static bool HasArgument(string name) => Array.IndexOf(Environment.GetCommandLineArgs(), name) >= 0;
+        public static bool HasArgument(string name) => Array.IndexOf(CommandLine, name) >= 0;
         private static int Setting(string name, int fallback, int minimum, int maximum)
         {
             string value = Environment.GetEnvironmentVariable(name);

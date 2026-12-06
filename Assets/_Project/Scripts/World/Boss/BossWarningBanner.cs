@@ -140,8 +140,13 @@ namespace PersistentWorld.World
     public sealed class BossNoticeView : MonoBehaviour
     {
         private TextMesh source;
+        // 온라인 서버가 보스 경고 글자를 찾을 때 씬 전체를 뒤지지 않도록 켜져 있는 것만 모아 둔다.
+        public static readonly System.Collections.Generic.List<BossNoticeView> All = new();
+        public string Text => source != null ? source.text : null;
 
         private void Awake() => source = GetComponent<TextMesh>();
+        private void OnEnable() => All.Add(this);
+        private void OnDisable() => All.Remove(this);
 
         private void OnGUI()
         {

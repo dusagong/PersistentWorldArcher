@@ -141,6 +141,7 @@ namespace PersistentWorld.Networking
             server = true;
 #endif
             NetworkVisualRegistry.Begin(server);
+            DamageNumber.PrewarmFont();
             headlessLoadClient = !server && Application.isBatchMode && NetworkSandbox.HasArgument("-pwa-load-client") &&
                 SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
             if ((server || headlessLoadClient) && SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
@@ -657,39 +658,92 @@ namespace PersistentWorld.Networking
                     root.GetComponent<NetworkActorContext>() == null && AreaAt(root.transform.position) == room &&
                     !maps.Any(m => m.gameObject == root)) Destroy(root);
         }
+        // 화면 정보는 초당 10번, 그림 수백 개를 훑는다. 그림마다 붙은 부품을 매번 GetComponent로 열 번 넘게 찾지 않도록 기억해 둔다.
+        // 막 생긴 그림(2초 이내)은 부품이 뒤늦게 붙을 수 있어 매번 다시 찾는다. 부모가 바뀌면 부모 쪽 Health도 다시 찾는다.
+        private sealed class VisualParts
+        {
+            public float seen;
+            public bool resolved, hitFlash, abyss, wolf, sandboxPlayer;
+            public ActorShadow shadow;
+            public ClassSheetEffect sheet;
+            public BasicAttackEffect bow;
+            public PowerShotEffect power;
+            public SwordSwingEffect swing;
+            public Component clip;
+            public Transform parent;
+            public Health parentHealth;
+        }
+        private readonly Dictionary<SpriteRenderer, VisualParts> visualParts = new();
+        private VisualParts PartsOf(SpriteRenderer renderer)
+        {
+            if (!visualParts.TryGetValue(renderer, out VisualParts parts))
+                visualParts[renderer] = parts = new VisualParts { seen = Time.unscaledTime };
+            bool young = Time.unscaledTime - parts.seen < 2f;
+            if (!parts.resolved || young)
+            {
+                parts.resolved = true;
+                parts.hitFlash = renderer.name == "Hit Flash";
+                parts.abyss = renderer.GetComponent<AbyssBossController>() != null;
+                parts.wolf = renderer.GetComponent<WolfBossController>() != null;
+                parts.sandboxPlayer = renderer.GetComponent<NetworkSandboxPlayer>() != null;
+                parts.shadow = renderer.GetComponent<ActorShadow>();
+                parts.sheet = renderer.GetComponent<ClassSheetEffect>();
+                parts.bow = renderer.GetComponent<BasicAttackEffect>();
+                parts.power = renderer.GetComponent<PowerShotEffect>();
+                parts.swing = renderer.GetComponent<SwordSwingEffect>();
+                parts.clip = NetworkSpriteAnimation.ClipSource(renderer);
+            }
+            Transform parent = renderer.transform.parent;
+            if (parent != parts.parent || young)
+            {
+                parts.parent = parent;
+                parts.parentHealth = parent != null ? renderer.GetComponentInParent<Health>() : null;
+            }
+            return parts;
+        }
+        private void ForgetDeadVisuals(int alive)
+        {
+            if (visualParts.Count < alive + 512) return;
+            var dead = new List<SpriteRenderer>();
+            foreach (SpriteRenderer key in visualParts.Keys) if (key == null) dead.Add(key);
+            foreach (SpriteRenderer key in dead) visualParts.Remove(key);
+        }
         private GameFrame Capture(GameArea area, SpriteRenderer[] renderers, LineRenderer[] lineRenderers)
         {
             List<SpriteFrame> visuals = new List<SpriteFrame>();
+            ForgetDeadVisuals(renderers.Length);
             foreach (SpriteRenderer renderer in renderers)
             {
-                if (renderer != null && renderer.TryGetComponent<ActorShadow>(out var poseShadow)) poseShadow.CapturePose();
-                bool abyssAnchor = area == GameArea.CaveFloor3 && renderer.GetComponent<AbyssBossController>() != null && CaveBossRoom != null && CaveBossRoom.Active;
-                if ((!renderer.enabled && !abyssAnchor) || renderer.sprite == null || renderer.name == "Hit Flash" || scenery.Contains(renderer) || AreaAt(renderer.transform.position) != area || renderer.GetComponent<NetworkSandboxPlayer>() != null) continue;
+                if (renderer == null) continue;
+                VisualParts parts = PartsOf(renderer);
+                if (parts.shadow != null) parts.shadow.CapturePose();
+                bool abyssAnchor = area == GameArea.CaveFloor3 && parts.abyss && CaveBossRoom != null && CaveBossRoom.Active;
+                if ((!renderer.enabled && !abyssAnchor) || renderer.sprite == null || parts.hitFlash || scenery.Contains(renderer) || AreaAt(renderer.transform.position) != area || parts.sandboxPlayer) continue;
                 Sprite sprite = renderer.sprite;
                 int texture = -1;
-                if (renderer.GetComponent<WolfBossController>() != null) texture = -8; // 늑대 몸: 위치만 보낸다 (그림은 클라이언트 인형이)
+                if (parts.wolf) texture = -8; // 늑대 몸: 위치만 보낸다 (그림은 클라이언트 인형이)
                 else if (assets.TryGetId(sprite.texture, out int textureId)) texture = textureId;
-                else if (renderer.GetComponent<ActorShadow>() != null) texture = -2;
+                else if (parts.shadow != null) texture = -2;
                 else if (sprite.name == GroundBurst.CircleSpriteName) texture = -3;
                 else if (sprite.name == "Jump Warning Circle") texture = -6;
                 else if (sprite.name == "Boss Telegraph Circle") texture = -4;
                 else if (sprite.name == "Boss Telegraph Frame") texture = -5;
                 else if (sprite.name == DroppedItem.CircleSpriteName) texture = -7;
                 else if (sprite.name == TrainingDummy.SpriteName) texture = TrainingDummy.NetworkTexture;
-                Transform follow = renderer.GetComponent<ActorShadow>()?.Target;
-                if (renderer.GetComponent<ClassSheetEffect>() is ClassSheetEffect sheet) follow = sheet.Owner;
-                if (renderer.GetComponent<BasicAttackEffect>() is BasicAttackEffect bow) follow = bow.Owner;
-                if (renderer.GetComponent<PowerShotEffect>() is PowerShotEffect power && !power.IsFlight) follow = power.Caster;
-                SwordSwingEffect swing = renderer.GetComponent<SwordSwingEffect>();
+                Transform follow = parts.shadow != null ? parts.shadow.Target : null;
+                if (parts.sheet != null) follow = parts.sheet.Owner;
+                if (parts.bow != null) follow = parts.bow.Owner;
+                if (parts.power != null && !parts.power.IsFlight) follow = parts.power.Caster;
+                SwordSwingEffect swing = parts.swing != null ? parts.swing : null;
                 if (swing != null) follow = swing.Owner;
-                if (follow == null && renderer.transform.parent != null && renderer.GetComponentInParent<Health>() != null)
-                    follow = renderer.GetComponentInParent<Health>().transform;
+                if (follow == null && renderer.transform.parent != null && parts.parentHealth != null)
+                    follow = parts.parentHealth.transform;
                 SpriteRenderer parent = follow != null ? follow.GetComponent<SpriteRenderer>() : null;
-                visuals.Add(new SpriteFrame { animation = NetworkSpriteAnimation.Capture(renderer), id = renderer.GetInstanceID(), texture = texture, rect = sprite.rect, layer = renderer.sortingLayerID,
+                visuals.Add(new SpriteFrame { animation = NetworkSpriteAnimation.Capture(parts.clip), id = renderer.GetInstanceID(), texture = texture, rect = sprite.rect, layer = renderer.sortingLayerID,
                     drawMode = (int)renderer.drawMode, size = renderer.size,
                     swordSwing = swing != null, aim = swing != null ? swing.Aim : Vector2.zero,
                     follow = parent != null && parent != renderer ? parent.GetInstanceID() : 0,
-                    followOffset = renderer.GetComponent<ActorShadow>() is ActorShadow shadow ? shadow.Offset : follow != null ? renderer.transform.position - follow.position : Vector3.zero,
+                    followOffset = parts.shadow != null ? parts.shadow.Offset : follow != null ? renderer.transform.position - follow.position : Vector3.zero,
                     pivot = new Vector2(sprite.pivot.x / sprite.rect.width, sprite.pivot.y / sprite.rect.height), ppu = sprite.pixelsPerUnit, order = renderer.sortingOrder,
                     position = renderer.transform.position, scale = renderer.transform.lossyScale, angle = renderer.transform.eulerAngles.z,
                     color = renderer.color, flipX = renderer.flipX, flipY = renderer.flipY });
@@ -739,7 +793,7 @@ namespace PersistentWorld.Networking
                 bossPhaseTwo = !caveBoss && (wolfRoom ? CurrentWolf != null && CurrentWolf.IsPhaseTwo : CurrentBoss != null && CurrentBoss.IsPhaseTwo),
                 bossTitle = caveBoss ? "심연의 감시자" : "보스" };
             if (area == GameArea.BossArena)
-                frame.bossNotice = FindObjectsByType<TextMesh>(FindObjectsSortMode.None).FirstOrDefault(t => t.text.Contains("즉사기") && SameArea(t.transform.position, Origin(area)))?.text;
+                frame.bossNotice = BossNoticeView.All.FirstOrDefault(t => t.Text != null && t.Text.Contains("즉사기") && SameArea(t.transform.position, Origin(area)))?.Text;
             if (wolfRoom)
             {
                 frame.bossNotice = WolfWipeBanner.Current;
